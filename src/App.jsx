@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { HUB_URL, LEGAL, accountPageUrl, sharedAccountEmail } from "./mcAccount.js";
 
 const ORANGE = "#F7931A";
 const DARK = "#0A0A0A";
@@ -1516,7 +1517,49 @@ function Support() {
         <span style={{ fontSize: 10, color: ok ? "#4ade80" : "rgba(255,255,255,0.25)", fontFamily: "monospace" }}>{ok ? "✓ COPIED" : "COPY"}</span>
       </div>
       <div style={{ fontSize: 9, color: "rgba(255,255,255,0.12)", fontFamily: "monospace", marginTop: 8 }}>every sat supports the universe</div>
+      <LegalLinks />
     </div>
+  );
+}
+
+/* ─── michaelcaffrey.ai: the same in every app ─── */
+
+const legalLink = { display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 8px", color: "rgba(255,255,255,0.5)", fontSize: 11, fontFamily: "monospace", letterSpacing: "0.1em", textDecoration: "none" };
+
+// One Privacy Policy and one Terms of Use cover The 21M Hotel and every other michaelcaffrey.ai app. (At the foot of
+// every screen, with Support.)
+function LegalLinks() {
+  return (
+    <nav aria-label="Legal" style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", marginTop: 12, color: "rgba(255,255,255,0.2)", fontSize: 11 }}>
+      <a href={LEGAL.privacy} target="_blank" rel="noopener noreferrer" style={legalLink}>PRIVACY</a>
+      <span aria-hidden="true">·</span>
+      <a href={LEGAL.terms} target="_blank" rel="noopener noreferrer" style={legalLink}>TERMS</a>
+      <span aria-hidden="true">·</span>
+      <a href={HUB_URL} target="_blank" rel="noopener noreferrer" style={{ ...legalLink, letterSpacing: "0.04em" }}>michaelcaffrey.ai</a>
+    </nav>
+  );
+}
+
+// The michaelcaffrey.ai account: one sign-in for every app on michaelcaffrey.ai. The Hotel doesn't need it. This only
+// shows whether you're signed in, and opens the account page, which brings you back here. (The same button is in
+// DollarDecay and DOMVS.)
+function AccountChip() {
+  const [email, setEmail] = useState(sharedAccountEmail);
+  useEffect(() => {
+    // Signed in or out in another app: shown as soon as this one is looked at again
+    const check = () => { if (document.visibilityState !== "hidden") setEmail(sharedAccountEmail()); };
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    return () => { document.removeEventListener("visibilitychange", check); window.removeEventListener("focus", check); };
+  }, []);
+  const place = { position: "absolute", top: "max(8px, env(safe-area-inset-top, 0px))", right: 12, zIndex: 3, display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 44, minHeight: 44, textDecoration: "none" };
+  if (!email) {
+    return <a href={accountPageUrl({ mode: "signin" })} style={{ ...place, padding: "0 6px", color: ORANGE, fontSize: 11, fontFamily: "monospace", letterSpacing: "0.15em", fontWeight: 600 }}>SIGN IN</a>;
+  }
+  return (
+    <a href={accountPageUrl()} title={`Signed in as ${email}`} aria-label={`Your michaelcaffrey.ai account, signed in as ${email}`} style={place}>
+      <span aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, borderRadius: "50%", border: "1px solid rgba(247,147,26,0.5)", background: "rgba(247,147,26,0.1)", color: ORANGE, fontSize: 14, fontWeight: 700, fontFamily: "'Georgia',serif" }}>{email.charAt(0).toUpperCase()}</span>
+    </a>
   );
 }
 
@@ -1564,6 +1607,7 @@ function Hub({ onSelect }) {
   return (
     <div style={{ minHeight: "100vh", background: DARK, position: "relative", overflow: "hidden" }}>
       <Embers /><Noise /><Glow />
+      <AccountChip />
       <div style={{ padding: "48px 24px 24px", textAlign: "center", position: "relative", zIndex: 2 }}>
         <div style={{ fontSize: 11, letterSpacing: "0.4em", color: ORANGE, opacity: 0.6, fontFamily: "monospace", marginBottom: 12 }}>TRANSMEDIA UNIVERSE</div>
         <h1 style={{ fontSize: "clamp(28px,5vw,42px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 4px", letterSpacing: "-0.02em" }}>THE 21M HOTEL</h1>
