@@ -30,13 +30,8 @@ Follow the prompts. That's it. Live URL in 30 seconds.
 ```
 21m-hotel-nexus/
 ├── public/
-│   └── books/           ← .docx files served as downloads
-│       ├── Every-Floor-Between-Us-Complete.docx
-│       ├── Dead-Key.docx
-│       ├── The-Meridian.docx
-│       ├── The-Last-Warm-Thing.docx
-│       ├── The-Halving.docx
-│       └── The-Ascent.docx
+│   ├── tales/           ← story PDFs served as downloads
+│   └── books/           ← .docx novels, once released (Books is "SOON" for now)
 ├── src/
 │   ├── App.jsx          ← The Nexus app
 │   └── main.jsx         ← Entry point
