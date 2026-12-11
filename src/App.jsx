@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { accountPageUrl, sharedAccountEmail } from "./mcAccount.js";
 
 const ORANGE = "#F7931A";
 const DARK = "#0A0A0A";
@@ -1514,6 +1515,39 @@ function Support() {
   );
 }
 
+/* ─── michaelcaffrey.ai: the same in every app ─── */
+
+// The michaelcaffrey.ai account: one sign-in for every app on michaelcaffrey.ai. The Hotel doesn't need it. This only
+// shows whether you're signed in, and opens the account page, which brings you back here. (The same button is in
+// DollarDecay and DOMVS.)
+function AccountChip() {
+  const [email, setEmail] = useState(sharedAccountEmail);
+  useEffect(() => {
+    // Signed in or out in another app: shown as soon as this one is looked at again
+    const check = () => { if (document.visibilityState !== "hidden") setEmail(sharedAccountEmail()); };
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    return () => { document.removeEventListener("visibilitychange", check); window.removeEventListener("focus", check); };
+  }, []);
+  const place = { position: "absolute", top: "max(8px, env(safe-area-inset-top, 0px))", right: 12, zIndex: 3, display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 44, minHeight: 44, textDecoration: "none" };
+  if (!email) {
+    return <a href={accountPageUrl({ mode: "signin" })} style={{ ...place, padding: "0 6px", color: ORANGE, fontSize: 11, fontFamily: "monospace", letterSpacing: "0.15em", fontWeight: 600 }}>SIGN IN</a>;
+  }
+  return (
+    <a href={accountPageUrl()} title={`Signed in as ${email}`} aria-label={`Your michaelcaffrey.ai account, signed in as ${email}`} style={place}>
+      <span aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, borderRadius: "50%", border: "1px solid rgba(247,147,26,0.5)", background: "rgba(247,147,26,0.1)", color: ORANGE, fontSize: 14, fontWeight: 700, fontFamily: "'Georgia',serif" }}>{email.charAt(0).toUpperCase()}</span>
+    </a>
+  );
+}
+
+// The michaelcaffrey.ai footer (mcShell.js) in the Hotel's colours: white and orange on the dark, in the lettering of
+// its small print. It sits over the embers and the fire, like Support.
+const footerLook = {
+  position: "relative", zIndex: 2,
+  "--mc-footer-text": "rgba(255,255,255,0.7)", "--mc-footer-muted": "rgba(255,255,255,0.5)",
+  "--mc-footer-accent": ORANGE, "--mc-footer-line": "rgba(247,147,26,0.12)", "--mc-footer-font": "monospace",
+};
+
 function Glow({ h = 400, o = 0.08 }) {
   return <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: h, background: `radial-gradient(ellipse at top, rgba(247,147,26,${o}) 0%, transparent 70%)`, zIndex: 1, pointerEvents: "none" }} />;
 }
@@ -1558,6 +1592,7 @@ function Hub({ onSelect }) {
   return (
     <div style={{ minHeight: "100vh", background: DARK, position: "relative", overflow: "hidden" }}>
       <Embers /><Noise /><Glow />
+      <AccountChip />
       <div style={{ padding: "48px 24px 24px", textAlign: "center", position: "relative", zIndex: 2 }}>
         <div style={{ fontSize: 11, letterSpacing: "0.4em", color: ORANGE, opacity: 0.6, fontFamily: "monospace", marginBottom: 12 }}>TRANSMEDIA UNIVERSE</div>
         <h1 style={{ fontSize: "clamp(28px,5vw,42px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 4px", letterSpacing: "-0.02em" }}>THE 21M HOTEL</h1>
@@ -3155,13 +3190,11 @@ export default function App() {
     if (media === "tower") page = <TowerScreen onBack={toHub} />;
   }
 
-  // Every other screen has the michaelcaffrey.ai strip at the top and its footer at the end (mcShell.js, the same in
-  // every app). The footer sits over the embers and the fire, like Support.
+  // Every other screen ends with the michaelcaffrey.ai footer (mcShell.js, the same in every app; footerLook)
   return (
     <>
-      <mc-bar app="21mhotel" />
       {page}
-      <mc-footer app="21mhotel" style={{ position: "relative", zIndex: 2 }} />
+      <mc-footer app="21mhotel" style={footerLook} />
     </>
   );
 }
