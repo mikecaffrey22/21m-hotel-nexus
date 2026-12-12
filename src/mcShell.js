@@ -1,14 +1,16 @@
 // The michaelcaffrey.ai footer: the same footer at the end of every app at *.michaelcaffrey.ai, in that app's colours.
 //
 // This file is the same in every app: michaelcaffrey.ai, Lotero, DOMVS, Little Steps, ShelfLife, TripForge, HomeSked,
-// The 21M Hotel and DollarDecay. It sits beside mcAccount.js, its only import, so it works in any of them, with React
-// or without. To change it, change it in one, then copy it to all the others. SHARED-SHELL.md, in michaelcaffrey.ai,
-// says where each copy is and where each app puts the tags.
+// The 21M Hotel and DollarDecay. It sits beside mcAccount.js and mcReport.js, its only imports, so it works in any of them, with React
+// or without. To change it, change it in one, then copy it to all the others, with mcReport.js (the Feedback form,
+// which the footer opens). SHARED-SHELL.md, in michaelcaffrey.ai, says where each copy is and where each app puts the
+// tags.
 //
 // Importing it once adds these tags:
 //
 //   <mc-footer app="tripforge"></mc-footer>
-//     The footer at the very end: the other apps, then Privacy · Terms · Account · michaelcaffrey.ai. Whatever is put
+//     The footer at the very end: the other apps, then Privacy · Terms · Feedback · Account · michaelcaffrey.ai.
+//     Feedback opens the Feedback form (mcReport.js), for telling us about a problem or an idea. Whatever is put
 //     inside it (a disclaimer, say) shows above them. An element with slot="links" goes in the row of links (for two,
 //     put <span slot="links">·</span> between them: it's drawn like the row's other dots).
 //   <mc-loading label="Loading your trips"></mc-loading>
@@ -39,6 +41,7 @@
 // --mc-text-3xl (one type scale), and the two colours, --mc-orange and --mc-black.
 
 import { HUB_URL, accountPageUrl, legalLinks } from "./mcAccount.js";
+import { openFeedback } from "./mcReport.js";
 
 // The apps, in the order of the cards on michaelcaffrey.ai. Each icon is the one on michaelcaffrey.ai.
 export const APPS = [
@@ -123,6 +126,7 @@ const WORDS = {
     more: "More from michaelcaffrey.ai",
     privacy: "Privacy",
     terms: "Terms",
+    feedback: "Feedback",
     account: "Account",
     legal: "michaelcaffrey.ai",
     loading: "Loading…",
@@ -132,6 +136,7 @@ const WORDS = {
     more: "Más de michaelcaffrey.ai",
     privacy: "Privacidad",
     terms: "Términos",
+    feedback: "Comentarios",
     account: "Cuenta",
     legal: "michaelcaffrey.ai",
     loading: "Cargando…",
@@ -277,11 +282,13 @@ const FOOTER_CSS = `
   }
   .others .icon { width: 24px; height: 24px; font-size: 12px; }
   .links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; }
-  .links a {
+  .links a, .links .feedback {
     display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px;
     color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
     text-underline-offset: 4px;
   }
+  /* Feedback opens a form, so it's a button, drawn like the links beside it */
+  .links .feedback { margin: 0; border: 0; background: none; font: inherit; cursor: pointer; }
   .links .home { color: ${ACCENT}; text-decoration-color: color-mix(in srgb, ${ACCENT} 55%, transparent); }
   .dot[hidden] { display: none; }
   /* An app's own links (slot="links") are its elements, so its own styles for links would beat these, unless
@@ -295,10 +302,10 @@ const FOOTER_CSS = `
   .links ::slotted(:not(a)) { margin: 0 !important; padding: 0 !important; font: inherit !important; color: ${MUTED} !important; }
   @media (hover: hover) and (pointer: fine) {
     .others a:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
-    .links a:hover { text-decoration-color: currentColor; }
+    .links a:hover, .links .feedback:hover { text-decoration-color: currentColor; }
     .links ::slotted(a:hover) { text-decoration-color: currentColor !important; }
   }
-  a:focus-visible { outline: 2px solid ${ACCENT}; outline-offset: 2px; border-radius: 6px; }
+  a:focus-visible, .feedback:focus-visible { outline: 2px solid ${ACCENT}; outline-offset: 2px; border-radius: 6px; }
   ::slotted(a:focus-visible) { outline: 2px solid ${ACCENT} !important; outline-offset: 2px !important; border-radius: 6px !important; }
 `;
 
@@ -382,6 +389,12 @@ class McFooter extends ShellPart {
     const account = el("a", { text: words.account });
     aimAtAccount(account, () => ({ lang }));
 
+    const here = appOf(this);
+    const feedback = el("button", { type: "button", class: "feedback", text: words.feedback });
+    feedback.addEventListener("click", () =>
+      openFeedback({ app: here, name: APPS.find((app) => app.id === here)?.name, lang }),
+    );
+
     this.draw(
       FOOTER_CSS,
       el(
@@ -398,7 +411,7 @@ class McFooter extends ShellPart {
             el(
               "ul",
               { class: "others" },
-              otherApps(appOf(this)).map((app) =>
+              otherApps(here).map((app) =>
                 el("li", {}, el("a", { href: app.url }, iconOf(app, 24), el("span", { text: app.name }))),
               ),
             ),
@@ -409,6 +422,8 @@ class McFooter extends ShellPart {
             el("a", { href: legal.privacy, target: "_blank", rel: "noopener", text: words.privacy }),
             dot(),
             el("a", { href: legal.terms, target: "_blank", rel: "noopener", text: words.terms }),
+            dot(),
+            feedback,
             dot(),
             account,
             moreDot,
