@@ -1,7 +1,7 @@
 // The michaelcaffrey.ai account: one sign-in for every app at *.michaelcaffrey.ai.
 //
-// This file is the same in every app: michaelcaffrey.ai, TripForge, Lotero, Little Steps, HomeSked, DollarDecay,
-// The 21M Hotel and DOMVS. To change it, change it in one, then copy it to all the others. (It has no imports, so it
+// This file is the same in every app: michaelcaffrey.ai, TripForge, Lotero, Little Steps, HomeSked, ShelfLife,
+// DollarDecay, The 21M Hotel and DOMVS. To change it, change it in one, then copy it to all the others. (It has no imports, so it
 // works in any of them.)
 //
 // How it works. The apps share one Supabase project, so everyone already has one account. But supabase-js keeps a
@@ -32,7 +32,7 @@ export const CONTACT_EMAIL = "michaelcaffrey@michaelcaffrey.ai";
 // The Terms of Use and Privacy Policy cover every app. `version` is the date they were last changed. It's saved on an
 // account when someone agrees to them (signUpData).
 export const LEGAL = {
-  version: "2026-12-03",
+  version: "2026-12-11",
   terms: `${HUB_URL}/terms`,
   privacy: `${HUB_URL}/privacy`,
   termsEs: `${HUB_URL}/es/terms`,
@@ -44,11 +44,29 @@ export const legalLinks = (lang = "en") =>
 // The same words in every app.
 export const COPY = {
   oneAccount: "One michaelcaffrey.ai account works in every app.",
-  // Shown under every form that creates an account, with the two names linked: [before, terms, between, privacy, after]
-  consent: ["By creating an account, you agree to the ", "Terms of Use", " and ", "Privacy Policy", "."],
   signOutNote: "Signing out here signs you out of every michaelcaffrey.ai app in this browser.",
   forgot: "Forgot password?",
 };
+
+// Every form that makes an account has the same two boxes, in these words. The first must be ticked to make the
+// account: `agree` is [before, terms, between, privacy, after], with the two names linked (legalLinks), opening in a new
+// tab so what's typed stays. The second, for the newsletter, starts unticked and is up to them (signUpData). `mustAgree`
+// is what to say when the first one isn't ticked.
+const SIGN_UP_WORDS = {
+  en: {
+    agree: ["I agree to the ", "Terms of Use", " and ", "Privacy Policy", "."],
+    newsletter: "Send me the michaelcaffrey.ai newsletter when it starts.",
+    newsletterNote: "Optional. You can stop it anytime.",
+    mustAgree: "To create an account, tick the box to agree to the Terms of Use and Privacy Policy.",
+  },
+  es: {
+    agree: ["Acepto los ", "Términos de uso", " y la ", "Política de privacidad", "."],
+    newsletter: "Quiero recibir el boletín de michaelcaffrey.ai cuando empiece.",
+    newsletterNote: "Opcional. Puedes cancelarlo cuando quieras.",
+    mustAgree: "Para crear una cuenta, marca la casilla para aceptar los Términos de uso y la Política de privacidad.",
+  },
+};
+export const signUpWords = (lang = "en") => (String(lang).toLowerCase().startsWith("es") ? SIGN_UP_WORDS.es : SIGN_UP_WORDS.en);
 
 // Supabase checks this too. Every app asks for the same.
 export const MIN_PASSWORD = 6;
@@ -238,8 +256,19 @@ export function forgetStoredSession() {
   if (inBrowser) accountStorage.removeItem(STORAGE_KEY);
 }
 
-// The data to save with a new account: that they agreed to the Terms and Privacy Policy, and which ones.
-export const signUpData = (extra = {}) => ({ ...extra, mc_terms_accepted: LEGAL.version });
+// The newsletter (there isn't one yet). mc_newsletter on the account is when they asked for it (an ISO date), or null
+// once they've said stop (the switch on the account page). When it starts, the list is the confirmed accounts that
+// have it:
+//   select email from auth.users where email_confirmed_at is not null and raw_user_meta_data->>'mc_newsletter' is not null;
+export const newsletterData = (wanted) => ({ mc_newsletter: wanted ? new Date().toISOString() : null });
+
+// The data to save with a new account, once they've ticked the box for the Terms of Use and Privacy Policy: that they
+// agreed to them, and which ones, and, if they ticked the newsletter's box, that they asked for it.
+export const signUpData = (extra = {}, { newsletter = false } = {}) => ({
+  ...extra,
+  ...(newsletter ? newsletterData(true) : {}),
+  mc_terms_accepted: LEGAL.version,
+});
 
 // Takes anything an email link put in the address bar (#access_token=… and so on) out of it, without using it (see the
 // top). Call it before createClient. Returns null, or { type } for what the link said it was ("signup", "recovery",
