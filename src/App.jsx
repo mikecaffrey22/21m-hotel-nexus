@@ -1689,7 +1689,7 @@ function TalesScreen({ onBack, onPick }) {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
               <div>
                 <h3 style={{ fontSize: 20, fontWeight: 700, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 4px" }}>{tale.title}</h3>
-                <div style={{ fontSize: 11, color: ORANGE, fontFamily: "monospace", letterSpacing: ".1em", opacity: .8 }}>{tale.subtitle.toUpperCase()}</div>
+                <div style={{ fontSize: 11, color: ORANGE, fontFamily: "monospace", letterSpacing: ".1em", opacity: .8 }}>{(tale.subtitle ?? "").toUpperCase()}</div>
               </div>
               <div style={{ padding: "4px 10px", background: "rgba(247,147,26,.15)", borderRadius: 20, fontSize: 10, color: ORANGE, fontFamily: "monospace", fontWeight: 600, whiteSpace: "nowrap" }}>{tale.words} WORDS</div>
             </div>
@@ -1739,7 +1739,7 @@ function TaleDetail({ tale, onBack }) {
           {dedication && (
             <p style={{ fontSize: 14, color: "rgba(255,255,255,.5)", fontFamily: "'Georgia',serif", fontStyle: "italic", margin: "8px 0 0" }}>{dedication}</p>
           )}
-          <p style={{ fontSize: 14, color: "rgba(255,255,255,.4)", fontFamily: "'Georgia',serif", fontStyle: "italic", margin: "8px 0 16px" }}>{tale.subtitle}</p>
+          {tale.subtitle && <p style={{ fontSize: 14, color: "rgba(255,255,255,.4)", fontFamily: "'Georgia',serif", fontStyle: "italic", margin: "8px 0 16px" }}>{tale.subtitle}</p>}
           {hasTranslations && (
             <div style={{ display: "flex", justifyContent: "center", gap: 6, marginBottom: 12 }}>
               {langs.map(l => (
