@@ -19,8 +19,8 @@
 //   <mc-empty heading="No trips yet">What to do about it.<button slot="action">Plan a trip</button></mc-empty>
 //     The same "nothing here yet" in every app: a heading, a line and what to do. `level` is the heading's level (2).
 //
-//   app   This app: lotero, domvs, littlesteps, shelflife, tripforge, homesked, 21mhotel or dollardecay. It's left out of
-//         the footer's list of apps. Without it, it's worked out from the address.
+//   app   This app: lotero, domvs, littlesteps, shelflife, tripforge, homesked, vino (CellarLife), 21mhotel or
+//         dollardecay. It's left out of the footer's list of apps. Without it, it's worked out from the address.
 //   lang  "en" or "es". Without it, the page's language (<html lang>), and it follows when that changes.
 //
 // The footer is in the app's colours. By itself it takes the colours and type around it: nothing behind it, the text's
@@ -86,6 +86,14 @@ export const APPS = [
     url: "https://homesked.michaelcaffrey.ai/",
     icon: "homesked.webp",
     line: { en: "Everything you own, maintained", es: "Todo lo que tienes, bien cuidado" },
+  },
+  // CellarLife's id is "vino", its working title: its own pages pass that as `app`.
+  {
+    id: "vino",
+    name: "CellarLife",
+    url: "https://cellarlife.michaelcaffrey.ai/",
+    icon: "cellarlife.webp",
+    line: { en: "Your wine, in a cellar of your own", es: "Tu vino, en una bodega propia" },
   },
   {
     id: "21mhotel",
