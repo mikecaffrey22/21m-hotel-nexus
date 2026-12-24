@@ -1851,7 +1851,8 @@ function TowerScreen({ onBack }) {
 
 export default function App() {
   const { page, screen, go, up } = useAddress();
-  const [inside, setInside] = useState(false); // past the splash
+  // Past the splash. The splash is for the front door: a reader sent to a tale or a floor is already inside.
+  const [inside, setInside] = useState(page.path !== "/");
 
   // The splash is the whole screen, on its own.
   if (!inside) return <Splash onEnter={() => setInside(true)} />;
