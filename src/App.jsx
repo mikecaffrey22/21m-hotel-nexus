@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { accountPageUrl, sharedAccountEmail } from "./mcAccount.js";
+import { accountPageUrl, HUB_URL, sharedAccountEmail } from "./mcAccount.js";
 import { useAddress } from "./address.js";
 import { floorPath, talePath } from "./pages.js";
 import { FLOORS_DATA } from "./floors.js";
@@ -381,10 +381,16 @@ function TalesScreen({ onBack, go }) {
 
 /* ─── Tale Detail (reading view) ─── */
 
-function TaleDetail({ tale, onBack }) {
+function TaleDetail({ tale, onBack, go }) {
   const [v, setV] = useState(false);
-  const [lang, setLang] = useState("en");
-  useEffect(() => { setTimeout(() => setV(true), 50); window.scrollTo(0, 0); }, []);
+  const [picked, setLang] = useState("en");
+  useEffect(() => {
+    setV(false);
+    const fadeIn = setTimeout(() => setV(true), 50);
+    return () => clearTimeout(fadeIn);
+  }, [tale.id]);
+  // The language picked stays for the next tale, if that tale has it
+  const lang = tale.translations?.[picked] ? picked : "en";
   const hasTranslations = tale.translations && Object.keys(tale.translations).length > 0;
   const langs = hasTranslations ? ["en", ...Object.keys(tale.translations)] : ["en"];
   const langLabels = { en: "EN", es: "ES", pt: "PT", ja: "JA", fr: "FR", de: "DE", zh: "ZH", ko: "KO", ar: "AR" };
@@ -474,9 +480,31 @@ function TaleDetail({ tale, onBack }) {
             }}>↓ DOWNLOAD PDF</a>
           </div>
         )}
+        <AfterTale tale={tale} lang={lang} go={go} />
       </div>
       <Support />
     </div>
+  );
+}
+
+// Where to go when a tale ends: the next one in the list (after the last, the first), and word of new ones.
+// The newsletter's form is on the front page of michaelcaffrey.ai, under the heading with this id.
+const NEWSLETTER_URL = `${HUB_URL}/#news-heading`;
+
+function AfterTale({ tale, lang, go }) {
+  const next = TALES_DATA[(TALES_DATA.findIndex((t) => t.id === tale.id) + 1) % TALES_DATA.length];
+  return (
+    <nav aria-label="More tales" style={{ marginTop: 48 }}>
+      <PageLink to={talePath(next)} go={go} style={{ background: "rgba(247,147,26,0.06)", border: "1px solid rgba(247,147,26,0.35)", borderRadius: 10, padding: 24 }}>
+        <div style={{ fontSize: 11, color: ORANGE, fontFamily: "monospace", letterSpacing: ".15em", fontWeight: 700, marginBottom: 10 }}>NEXT TALE →</div>
+        <div style={{ fontSize: 22, fontWeight: 700, color: "#fff", fontFamily: "'Georgia',serif", marginBottom: 8 }}>{next.translations?.[lang]?.title || next.title}</div>
+        <p style={{ fontSize: 14, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: 0, fontStyle: "italic" }}>{next.teaser}</p>
+      </PageLink>
+      <p style={{ fontSize: 14, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: "20px 0 0", textAlign: "center" }}>
+        Want to hear about new tales?<br />
+        <a href={NEWSLETTER_URL} target="_blank" rel="noopener" style={{ display: "inline-block", padding: "10px 0", color: ORANGE }}>Get the michaelcaffrey.ai newsletter</a>
+      </p>
+    </nav>
   );
 }
 
@@ -1859,8 +1887,8 @@ export default function App() {
 
   const toHub = () => up("/");
   let view = <Hub onSelect={(id) => (id === "tales" || id === "floors" ? go(`/${id}`) : go("/", id))} />;
-  if (page.tale) view = <TaleDetail key={page.path} tale={page.tale} onBack={() => up("/tales")} />;
-  if (page.floor) view = <FloorDetail key={page.path} floor={page.floor} onBack={() => up("/floors")} />;
+  if (page.tale) view = <TaleDetail tale={page.tale} onBack={() => up("/tales")} go={go} />;
+  if (page.floor) view = <FloorDetail floor={page.floor} onBack={() => up("/floors")} />;
   if (page.path === "/tales") view = <TalesScreen onBack={toHub} go={go} />;
   if (page.path === "/floors") view = <FloorsList onBack={toHub} go={go} />;
   if (screen === "glossary") view = <GlossaryScreen onBack={toHub} />;
