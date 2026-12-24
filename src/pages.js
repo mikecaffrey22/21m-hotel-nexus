@@ -8,6 +8,13 @@ import { FLOORS_DATA } from "./floors.js";
 
 export const SITE = "https://21mhotel.michaelcaffrey.ai";
 
+// What a shared link shows, on every page: made by scripts/generate-share-picture.mjs. The apps that show it ask for a
+// full address, so it's always the live site's.
+const SHARE_PICTURE = {
+  url: `${SITE}/share.jpg`,
+  alt: "The 21M Hotel: short tales from a hotel of 21,000,000 floors. A tower with lit windows, sealed in a block of ice, with a flame at the top.",
+};
+
 export const talePath = (tale) => `/tales/${tale.id}`;
 export const floorPath = (floor) => `/floors/${floor.id}`;
 
@@ -35,7 +42,7 @@ export const PAGES = [
   {
     path: "/floors",
     title: "The floors of The 21M Hotel",
-    description: "A guide to a fictional hotel of 21,000,000 floors, stacked on ice: who lives where, and what they tell each other about it.",
+    description: "A guide to a fictional hotel of 21,000,000 floors, stacked on ice: who lives where, and the story behind each floor.",
   },
   ...FLOORS_DATA.map((floor) => ({
     path: floorPath(floor),
@@ -56,10 +63,27 @@ export function pageAt(pathname) {
 const escape = (text) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 // The part of the <head> that differs from page to page. index.html has a comment where it goes.
-export function headTags({ path, title, description }) {
+export function headTags({ path, title, description, tale }) {
+  const og = (property, content) => `<meta property="og:${property}" content="${escape(content)}" />`;
+  const twitter = (name, content) => `<meta name="twitter:${name}" content="${escape(content)}" />`;
   return [
     `<title>${escape(title)}</title>`,
     `<meta name="description" content="${escape(description)}" />`,
     `<link rel="canonical" href="${SITE}${path}" />`,
+    og("type", tale ? "article" : "website"),
+    og("site_name", "The 21M Hotel"),
+    og("url", SITE + path),
+    og("title", title),
+    og("description", description),
+    og("image", SHARE_PICTURE.url),
+    og("image:type", "image/jpeg"),
+    og("image:width", "1200"),
+    og("image:height", "630"),
+    og("image:alt", SHARE_PICTURE.alt),
+    twitter("card", "summary_large_image"),
+    twitter("title", title),
+    twitter("description", description),
+    twitter("image", SHARE_PICTURE.url),
+    twitter("image:alt", SHARE_PICTURE.alt),
   ].join("\n    ");
 }
