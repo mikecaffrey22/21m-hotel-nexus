@@ -34,11 +34,21 @@ Follow the prompts. That's it. Live URL in 30 seconds.
 │   └── books/           ← .docx novels, once released (Books is "SOON" for now)
 ├── src/
 │   ├── App.jsx          ← The Nexus app
+│   ├── tales.js         ← The tales
+│   ├── floors.js        ← The guide to the floors
+│   ├── pages.js         ← Every page with its own address, and its title and description
+│   ├── address.js       ← Keeps the address bar in step with the screen
 │   └── main.jsx         ← Entry point
 ├── index.html
 ├── package.json
 └── vite.config.js
 ```
+
+## Addresses
+
+Every tale and every floor has its own address, from its `id`: `/tales/ten-candles`, `/floors/gutter`. Add a tale to `src/tales.js` or a floor to `src/floors.js` and it gets one. Don't change an `id` once it's live: links to it would break.
+
+The build writes an HTML file for each (`dist/tales/ten-candles/index.html`), plus `sitemap.xml`, `robots.txt` and `404.html`, so the host needs no rewrites. `npm run dev` answers at the same addresses.
 
 ## Adding new books
 
