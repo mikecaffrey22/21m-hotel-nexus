@@ -15,6 +15,12 @@
     <style>
       * { margin: 0; padding: 0; box-sizing: border-box; }
       body { background: #0A0A0A; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+      :focus-visible { outline: 3px solid #FFC069; outline-offset: 3px; }
+      ::placeholder { color: rgba(255,255,255,.6); opacity: 1; }
+      .on-orange:focus-visible { outline-color: #0A0A0A; }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation: none !important; transition: none !important; }
+      }
     </style>
   </head>
   <body>

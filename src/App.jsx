@@ -118,7 +118,24 @@ const GLOSSARY_DATA = [
 
 
 
-/* ─── Shared Components (unchanged from original) ─── */
+/* ─── Shared Components ─── */
+
+// A floor's own colour, lightened only as far as it needs to be read on the dark (4.6 to 1). Some floors are near-black.
+function readable(hex) {
+  const h = hex.length === 4 ? [...hex.slice(1)].map((c) => c + c).join("") : hex.slice(1);
+  const rgb = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const lum = (c) => c.map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const dark = lum([20, 20, 20]) + 0.05;
+  for (let t = 0; t <= 1; t += 0.05) {
+    const c = rgb.map((v) => Math.round(v + (255 - v) * t));
+    if ((lum(c) + 0.05) / dark >= 4.6) return `rgb(${c.join(",")})`;
+  }
+  return "#fff";
+}
+
+// Someone who has asked their device to reduce motion gets the embers and the Fire as a still picture.
+const holdStill = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function Embers() {
   const ref = useRef(null);
@@ -127,7 +144,8 @@ function Embers() {
     const c = ref.current; if (!c) return;
     const ctx = c.getContext("2d"); let w, h;
     const resize = () => { w = c.width = window.innerWidth; h = c.height = window.innerHeight; };
-    resize(); window.addEventListener("resize", resize);
+    const onResize = () => { resize(); if (holdStill()) draw(); };
+    resize(); window.addEventListener("resize", onResize);
     const P = Array.from({ length: 90 }, () => ({
       x: Math.random(), y: Math.random(), r: 0.4 + Math.random() * 2.2,
       sp: 0.0004 + Math.random() * 0.0012, dr: (Math.random() - 0.5) * 0.0004,
@@ -146,12 +164,12 @@ function Embers() {
         g.addColorStop(0, col); g.addColorStop(1, "rgba(247,147,26,0)");
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x * w, p.y * h, p.r * 7, 0, Math.PI * 2); ctx.fill();
       }
-      anim.current = requestAnimationFrame(draw);
+      if (!holdStill()) anim.current = requestAnimationFrame(draw);
     };
     draw();
-    return () => { window.removeEventListener("resize", resize); cancelAnimationFrame(anim.current); };
+    return () => { window.removeEventListener("resize", onResize); cancelAnimationFrame(anim.current); };
   }, []);
-  return <canvas ref={ref} style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none" }} />;
+  return <canvas ref={ref} aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none" }} />;
 }
 
 function Noise({ o = 0.04 }) {
@@ -163,13 +181,13 @@ function Support() {
   const cp = () => { navigator.clipboard?.writeText(BTC_ADDRESS).then(() => { setOk(true); setTimeout(() => setOk(false), 2000); }); };
   return (
     <div style={{ padding: "20px 24px", background: "rgba(247,147,26,0.05)", borderTop: "1px solid rgba(247,147,26,0.08)", textAlign: "center", position: "relative", zIndex: 2 }}>
-      <div style={{ fontSize: 10, color: "rgba(255,255,255,0.25)", fontFamily: "monospace", letterSpacing: "0.15em", marginBottom: 8 }}>SUPPORT THIS PROJECT</div>
-      <div onClick={cp} style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "8px 16px", background: "rgba(247,147,26,0.08)", border: "1px solid rgba(247,147,26,0.15)", borderRadius: 6, cursor: "pointer" }}>
+      <div style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: "0.15em", marginBottom: 8 }}>SUPPORT THIS PROJECT</div>
+      <button type="button" onClick={cp} style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "8px 16px", background: "rgba(247,147,26,0.08)", border: "1px solid rgba(247,147,26,0.15)", borderRadius: 6, cursor: "pointer" }}>
         <span style={{ fontSize: 14, color: ORANGE }}>₿</span>
         <span style={{ fontSize: 11, color: ORANGE, fontFamily: "'SF Mono','Fira Code',monospace", opacity: 0.8, maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{BTC_ADDRESS}</span>
-        <span style={{ fontSize: 10, color: ok ? "#4ade80" : "rgba(255,255,255,0.25)", fontFamily: "monospace" }}>{ok ? "✓ COPIED" : "COPY"}</span>
-      </div>
-      <div style={{ fontSize: 9, color: "rgba(255,255,255,0.12)", fontFamily: "monospace", marginTop: 8 }}>every sat supports the universe</div>
+        <span aria-live="polite" style={{ fontSize: 10, color: ok ? "#4ade80" : "rgba(255,255,255,.55)", fontFamily: "monospace" }}>{ok ? "✓ COPIED" : "COPY"}</span>
+      </button>
+      <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", marginTop: 8 }}>every sat supports the universe</div>
     </div>
   );
 }
@@ -212,12 +230,12 @@ function Glow({ h = 400, o = 0.08 }) {
 }
 
 function Meta({ label, value }) {
-  return <div><div style={{ fontSize: 9, color: "rgba(255,255,255,0.2)", fontFamily: "monospace", letterSpacing: "0.12em", marginBottom: 2 }}>{label}</div><div style={{ fontSize: 12, color: "rgba(255,255,255,0.5)", fontFamily: "monospace" }}>{value}</div></div>;
+  return <div><div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: "0.12em", marginBottom: 2 }}>{label}</div><div style={{ fontSize: 12, color: "rgba(255,255,255,.64)", fontFamily: "monospace" }}>{value}</div></div>;
 }
 
 function Stat({ label, value }) {
   return <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 8, padding: 16 }}>
-    <div style={{ fontSize: 9, color: "rgba(255,255,255,0.2)", fontFamily: "monospace", letterSpacing: "0.12em", marginBottom: 6 }}>{label}</div>
+    <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: "0.12em", marginBottom: 6 }}>{label}</div>
     <div style={{ fontSize: 16, color: ORANGE, fontFamily: "'Georgia',serif", fontWeight: 600 }}>{value}</div>
   </div>;
 }
@@ -242,14 +260,14 @@ function Splash({ onEnter }) {
     <div onClick={onEnter} style={{ minHeight: "100vh", background: ORANGE, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", position: "relative", overflow: "hidden", cursor: "pointer" }}>
       <Embers /><Noise o={0.06} />
       <div style={{ opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(30px)", transition: "all 1.2s cubic-bezier(0.22,1,0.36,1)", textAlign: "center", zIndex: 2 }}>
-        <div style={{ fontSize: "clamp(14px,2.5vw,18px)", letterSpacing: "0.3em", color: DARK, opacity: 0.5, fontFamily: "monospace", marginBottom: 24 }}>₿ 21,000,000</div>
-        <h1 style={{ fontSize: "clamp(48px,10vw,120px)", fontWeight: 900, color: DARK, lineHeight: 0.9, fontFamily: "'Georgia',serif", margin: "0 0 8px", letterSpacing: "-0.03em" }}>THE 21M</h1>
-        <h1 style={{ fontSize: "clamp(48px,10vw,120px)", fontWeight: 900, color: DARK, lineHeight: 0.9, fontFamily: "'Georgia',serif", margin: "0 0 32px", letterSpacing: "-0.03em" }}>HOTEL</h1>
+        <div style={{ fontSize: "clamp(14px,2.5vw,18px)", letterSpacing: "0.3em", color: DARK, opacity: 0.85, fontFamily: "monospace", marginBottom: 24 }}>₿ 21,000,000</div>
+        <h1 style={{ fontSize: "clamp(48px,10vw,120px)", fontWeight: 900, color: DARK, lineHeight: 0.9, fontFamily: "'Georgia',serif", margin: "0 0 32px", letterSpacing: "-0.03em" }}><span style={{ display: "block", marginBottom: 8 }}>THE 21M</span> HOTEL</h1>
         <div style={{ width: 60, height: 2, background: DARK, opacity: 0.3, margin: "0 auto 24px" }} />
-        <div style={{ fontSize: "clamp(16px,3vw,24px)", fontWeight: 600, color: DARK, opacity: 0.7, fontFamily: "'Georgia',serif", letterSpacing: "0.15em" }}>N E X U S</div>
+        <div style={{ fontSize: "clamp(16px,3vw,24px)", fontWeight: 600, color: DARK, opacity: 0.85, fontFamily: "'Georgia',serif", letterSpacing: "0.15em" }}><span aria-hidden="true">N E X U S</span></div>
       </div>
-      <div style={{ position: "absolute", bottom: 40, opacity: v ? 0.4 : 0, transition: "opacity 2s ease 1.5s", fontSize: 13, color: DARK, fontFamily: "monospace", letterSpacing: "0.2em", animation: "pulse 2s ease-in-out infinite" }}>TAP TO ENTER</div>
-      <style>{`@keyframes pulse{0%,100%{opacity:.4}50%{opacity:.15}}`}</style>
+      {/* The whole screen takes a tap. This is the same door for a keyboard or a screen reader; its click reaches the screen. */}
+      <button type="button" className="on-orange" style={{ position: "absolute", bottom: 26, padding: "14px 20px", background: "none", border: "none", borderRadius: 6, cursor: "pointer", opacity: v ? 1 : 0, transition: "opacity 2s ease 1.5s", fontSize: 13, fontWeight: 700, color: DARK, fontFamily: "monospace", letterSpacing: "0.2em", zIndex: 3, animation: "pulse 2s ease-in-out infinite" }}>TAP TO ENTER</button>
+      <style>{`@keyframes pulse{0%,100%{opacity:1}50%{opacity:.8}}`}</style>
     </div>
   );
 }
@@ -264,12 +282,12 @@ function Hub({ onSelect }) {
       <Embers /><Noise /><Glow />
       <AccountChip />
       <div style={{ padding: "48px 24px 24px", textAlign: "center", position: "relative", zIndex: 2 }}>
-        <div style={{ fontSize: 11, letterSpacing: "0.4em", color: ORANGE, opacity: 0.6, fontFamily: "monospace", marginBottom: 12 }}>TRANSMEDIA UNIVERSE</div>
+        <div style={{ fontSize: 11, letterSpacing: "0.4em", color: ORANGE, opacity: 0.9, fontFamily: "monospace", marginBottom: 12 }}>TRANSMEDIA UNIVERSE</div>
         <h1 style={{ fontSize: "clamp(28px,5vw,42px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 4px", letterSpacing: "-0.02em" }}>THE 21M HOTEL</h1>
         <div style={{ fontSize: "clamp(14px,2.5vw,18px)", fontWeight: 600, color: ORANGE, opacity: 0.8, fontFamily: "'Georgia',serif", letterSpacing: "0.12em" }}>NEXUS</div>
         <div style={{ width: 40, height: 1, background: ORANGE, opacity: 0.3, margin: "20px auto 0" }} />
       </div>
-      <div style={{ textAlign: "center", padding: "16px 24px 32px", opacity: v ? 0.5 : 0, transition: "opacity 1s ease .3s", position: "relative", zIndex: 2 }}>
+      <div style={{ textAlign: "center", padding: "16px 24px 32px", opacity: v ? 0.8 : 0, transition: "opacity 1s ease .3s", position: "relative", zIndex: 2 }}>
         <p style={{ fontSize: 14, color: "#fff", fontFamily: "'Georgia',serif", fontStyle: "italic", lineHeight: 1.6, maxWidth: 420, margin: "0 auto" }}>One world. Every medium. Choose your entry point.</p>
       </div>
 
@@ -283,17 +301,17 @@ function Hub({ onSelect }) {
           { id: "hoteltoday", icon: "🌐", label: "THE HOTEL TODAY", desc: "Who Owns the Building?", count: "LIVE" },
           { id: "tower", icon: "🏢", label: "THE HOTEL", desc: "See the Building", count: "VISUAL" },
         ].map((item, i) => (
-          <div key={item.id} onClick={() => onSelect(item.id)} style={{
+          <button type="button" key={item.id} onClick={() => onSelect(item.id)} style={{
             background: "rgba(247,147,26,0.04)", border: "1px solid rgba(247,147,26,0.15)", borderRadius: 8,
             padding: "24px 12px 20px", textAlign: "center", cursor: "pointer",
             opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(20px)",
             transition: `all .5s cubic-bezier(.22,1,.36,1) ${i * .08}s`,
           }}>
-            <div style={{ fontSize: 28, marginBottom: 10 }}>{item.icon}</div>
+            <div aria-hidden="true" style={{ fontSize: 28, marginBottom: 10 }}>{item.icon}</div>
             <div style={{ fontSize: 12, fontWeight: 700, color: "#fff", fontFamily: "'Georgia',serif", letterSpacing: ".08em", marginBottom: 4 }}>{item.label}</div>
-            <div style={{ fontSize: 10, color: "rgba(255,255,255,0.4)", fontFamily: "monospace" }}>{item.desc}</div>
+            <div style={{ fontSize: 10, color: "rgba(255,255,255,.6)", fontFamily: "monospace" }}>{item.desc}</div>
             <div style={{ marginTop: 10, display: "inline-block", padding: "3px 10px", background: "rgba(247,147,26,0.15)", borderRadius: 20, fontSize: 10, color: ORANGE, fontFamily: "monospace", fontWeight: 600 }}>{item.count}</div>
-          </div>
+          </button>
         ))}
       </div>
 
@@ -305,28 +323,29 @@ function Hub({ onSelect }) {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 12, padding: "0 24px 40px", maxWidth: 700, margin: "0 auto", position: "relative", zIndex: 2 }}>
         {MEDIA.map((m, i) => {
           const locked = !m.active;
+          const Tile = locked ? "div" : "button";
           return (
-            <div key={m.id} onClick={() => m.active && onSelect(m.id)} style={{
+            <Tile key={m.id} {...(locked ? {} : { type: "button", onClick: () => onSelect(m.id) })} style={{
               background: locked ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.03)",
               border: "1px solid", borderColor: locked ? "rgba(255,255,255,0.10)" : "rgba(255,255,255,0.06)",
               borderRadius: 8, padding: "28px 16px 20px", textAlign: "center",
               cursor: locked ? "default" : "pointer",
-              opacity: v ? (locked ? 0.7 : 1) : 0,
+              opacity: v ? 1 : 0,
               transform: v ? "translateY(0)" : "translateY(20px)",
               transition: `all .5s cubic-bezier(.22,1,.36,1) ${(i + 3) * .08}s`, position: "relative",
             }}>
-              {locked && <div style={{ position: "absolute", top: 8, right: 8, fontSize: 9, color: "rgba(247,147,26,0.5)", fontFamily: "monospace", fontWeight: 600 }}>SOON</div>}
-              <div style={{ fontSize: 28, marginBottom: 10, opacity: locked ? 0.65 : 1 }}>{m.icon}</div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: locked ? "rgba(255,255,255,0.55)" : "#fff", fontFamily: "'Georgia',serif", letterSpacing: ".1em", marginBottom: 4 }}>{m.label}</div>
-              <div style={{ fontSize: 11, color: locked ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.4)", fontFamily: "monospace" }}>{m.desc}</div>
+              {locked && <div style={{ position: "absolute", top: 8, right: 8, fontSize: 9, color: "rgba(247,147,26,.9)", fontFamily: "monospace", fontWeight: 600 }}>SOON</div>}
+              <div aria-hidden="true" style={{ fontSize: 28, marginBottom: 10, opacity: locked ? 0.65 : 1 }}>{m.icon}</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: locked ? "rgba(255,255,255,.7)" : "#fff", fontFamily: "'Georgia',serif", letterSpacing: ".1em", marginBottom: 4 }}>{m.label}</div>
+              <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace" }}>{m.desc}</div>
               {m.count > 0 && <div style={{ marginTop: 10, display: "inline-block", padding: "3px 10px", background: "rgba(247,147,26,0.15)", borderRadius: 20, fontSize: 10, color: ORANGE, fontFamily: "monospace", fontWeight: 600 }}>{m.count} {m.count === 1 ? "TITLE" : "TITLES"}</div>}
-            </div>
+            </Tile>
           );
         })}
       </div>
       <Support />
       <div style={{ textAlign: "center", padding: "20px 24px 40px", position: "relative", zIndex: 2 }}>
-        <p style={{ fontSize: 11, color: "rgba(255,255,255,0.12)", fontFamily: "monospace", letterSpacing: ".15em" }}>21,000,000 FLOORS · ONE FIRE · INFINITE STORIES</p>
+        <p style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".15em" }}>21,000,000 FLOORS · ONE FIRE · INFINITE STORIES</p>
       </div>
     </div>
   );
@@ -341,14 +360,14 @@ function TalesScreen({ onBack, go }) {
     <div style={{ minHeight: "100vh", background: DARK, position: "relative", overflow: "hidden" }}>
       <Embers /><Noise /><Glow h={300} o={0.06} />
       <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 12, position: "relative", zIndex: 2 }}>
-        <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.5)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
-        <span style={{ fontSize: 11, color: "rgba(255,255,255,.2)", fontFamily: "monospace" }}>/ TALES</span>
+        <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.64)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
+        <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>/ TALES</span>
       </div>
       <div style={{ textAlign: "center", padding: "20px 24px 40px", position: "relative", zIndex: 2 }}>
-        <div style={{ fontSize: 32, marginBottom: 12 }}>✍️</div>
-        <h2 style={{ fontSize: "clamp(24px,4vw,36px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>Tales from the Hotel</h2>
-        <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", fontFamily: "'Georgia',serif", fontStyle: "italic" }}>Short stories set across the floors</p>
-        <p style={{ fontSize: 10, color: "rgba(255,255,255,.15)", fontFamily: "monospace", marginTop: 10, lineHeight: 1.6, maxWidth: 420, marginLeft: "auto", marginRight: "auto" }}>Each tale is a window into a different floor, a different life. Read them in any order.</p>
+        <div aria-hidden="true" style={{ fontSize: 32, marginBottom: 12 }}>✍️</div>
+        <h1 style={{ fontSize: "clamp(24px,4vw,36px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>Tales from the Hotel</h1>
+        <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic" }}>Short stories set across the floors</p>
+        <p style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", marginTop: 10, lineHeight: 1.6, maxWidth: 420, marginLeft: "auto", marginRight: "auto" }}>Each tale is a window into a different floor, a different life. Read them in any order.</p>
       </div>
       <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 24px 40px", position: "relative", zIndex: 2 }}>
         {TALES_DATA.map((tale, i) => (
@@ -358,20 +377,20 @@ function TalesScreen({ onBack, go }) {
           }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
               <div>
-                <h3 style={{ fontSize: 20, fontWeight: 700, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 4px" }}>{tale.title}</h3>
+                <h2 style={{ fontSize: 20, fontWeight: 700, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 4px" }}>{tale.title}</h2>
                 <div style={{ fontSize: 11, color: ORANGE, fontFamily: "monospace", letterSpacing: ".1em", opacity: .8 }}>{(tale.subtitle ?? "").toUpperCase()}</div>
               </div>
               <div style={{ padding: "4px 10px", background: "rgba(247,147,26,.15)", borderRadius: 20, fontSize: 10, color: ORANGE, fontFamily: "monospace", fontWeight: 600, whiteSpace: "nowrap" }}>{tale.words} WORDS</div>
             </div>
-            <p style={{ fontSize: 14, color: "rgba(255,255,255,.5)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: "0 0 12px", fontStyle: "italic" }}>{tale.teaser}</p>
+            <p style={{ fontSize: 14, color: "rgba(255,255,255,.64)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: "0 0 12px", fontStyle: "italic" }}>{tale.teaser}</p>
             <div style={{ display: "flex", gap: 16 }}>
               <Meta label="FLOOR" value={tale.floor} />
             </div>
           </PageLink>
         ))}
         <div style={{ border: "1px dashed rgba(255,255,255,.08)", borderRadius: 10, padding: 32, textAlign: "center", marginTop: 16, opacity: v ? 1 : 0, transition: "opacity .6s ease .4s" }}>
-          <div style={{ fontSize: 13, color: "rgba(255,255,255,.15)", fontFamily: "monospace", letterSpacing: ".1em" }}>MORE TALES COMING</div>
-          <div style={{ fontSize: 11, color: "rgba(255,255,255,.08)", fontFamily: "monospace", marginTop: 8 }}>The Hotel has 21,000,000 floors. We've barely begun.</div>
+          <div style={{ fontSize: 13, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".1em" }}>MORE TALES COMING</div>
+          <div style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace", marginTop: 8 }}>The Hotel has 21,000,000 floors. We've barely begun.</div>
         </div>
       </div>
       <Support />
@@ -393,6 +412,7 @@ function TaleDetail({ tale, onBack, go }) {
   const lang = tale.translations?.[picked] ? picked : "en";
   const hasTranslations = tale.translations && Object.keys(tale.translations).length > 0;
   const langs = hasTranslations ? ["en", ...Object.keys(tale.translations)] : ["en"];
+  const langNames = { en: "English", es: "Español", pt: "Português", ja: "日本語", fr: "Français", de: "Deutsch", zh: "中文", ko: "한국어", ar: "العربية" };
   const langLabels = { en: "EN", es: "ES", pt: "PT", ja: "JA", fr: "FR", de: "DE", zh: "ZH", ko: "KO", ar: "AR" };
   const t = lang === "en" ? tale : tale.translations[lang];
   const content = lang === "en" ? tale.content : t.content;
@@ -406,41 +426,41 @@ function TaleDetail({ tale, onBack, go }) {
       <div style={{ position: "relative", height: 160, overflow: "hidden" }}>
         <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at center top,rgba(247,147,26,.12),rgba(247,147,26,.02) 60%,transparent)" }} />
         <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 100, background: `linear-gradient(to top,${DARK},transparent)` }} />
-        <button onClick={onBack} style={{ position: "absolute", top: 20, left: 20, background: "rgba(0,0,0,.5)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.6)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace", zIndex: 3 }}>← BACK</button>
+        <button onClick={onBack} style={{ position: "absolute", top: 20, left: 20, background: "rgba(0,0,0,.5)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.7)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace", zIndex: 3 }}>← BACK</button>
       </div>
       <div style={{ maxWidth: 600, margin: "-40px auto 0", padding: "0 24px 60px", position: "relative", zIndex: 2, opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(20px)", transition: "all .6s cubic-bezier(.22,1,.36,1)" }}>
         <div style={{ textAlign: "center", marginBottom: 40 }}>
-          <div style={{ fontSize: 11, color: ORANGE, fontFamily: "monospace", letterSpacing: ".15em", marginBottom: 8, opacity: .7 }}>TALES FROM THE 21M HOTEL</div>
-          <h1 style={{ fontSize: "clamp(28px,5vw,40px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 6px", lineHeight: 1.1 }}>{title}</h1>
+          <div style={{ fontSize: 11, color: ORANGE, fontFamily: "monospace", letterSpacing: ".15em", marginBottom: 8, opacity: .9 }}>TALES FROM THE 21M HOTEL</div>
+          <h1 style={{ fontSize: "clamp(28px,5vw,40px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 6px", lineHeight: 1.1 }} lang={lang}>{title}</h1>
           {dedication && (
-            <p style={{ fontSize: 14, color: "rgba(255,255,255,.5)", fontFamily: "'Georgia',serif", fontStyle: "italic", margin: "8px 0 0" }}>{dedication}</p>
+            <p style={{ fontSize: 14, color: "rgba(255,255,255,.64)", fontFamily: "'Georgia',serif", fontStyle: "italic", margin: "8px 0 0" }}>{dedication}</p>
           )}
-          {tale.subtitle && <p style={{ fontSize: 14, color: "rgba(255,255,255,.4)", fontFamily: "'Georgia',serif", fontStyle: "italic", margin: "8px 0 16px" }}>{tale.subtitle}</p>}
+          {tale.subtitle && <p style={{ fontSize: 14, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic", margin: "8px 0 16px" }}>{tale.subtitle}</p>}
           {hasTranslations && (
             <div style={{ display: "flex", justifyContent: "center", gap: 6, marginBottom: 12 }}>
               {langs.map(l => (
-                <button key={l} onClick={() => { setLang(l); window.scrollTo(0, 0); }} style={{
+                <button type="button" key={l} lang={l} aria-pressed={lang === l} aria-label={`${langLabels[l] || l.toUpperCase()}, ${langNames[l] || l}`} onClick={() => { setLang(l); window.scrollTo(0, 0); }} style={{
                   background: lang === l ? ORANGE : "rgba(255,255,255,.06)",
                   border: lang === l ? "1px solid " + ORANGE : "1px solid rgba(255,255,255,.1)",
-                  borderRadius: 4, color: lang === l ? DARK : "rgba(255,255,255,.4)",
+                  borderRadius: 4, color: lang === l ? DARK : "rgba(255,255,255,.6)",
                   padding: "5px 12px", cursor: "pointer", fontSize: 11, fontWeight: 700,
                   fontFamily: "monospace", letterSpacing: ".08em", transition: "all .2s ease",
                 }}>{langLabels[l] || l.toUpperCase()}</button>
               ))}
             </div>
           )}
-          <div style={{ fontSize: 16, color: ORANGE, opacity: 0.4 }}>─── ₿ ───</div>
+          <div aria-hidden="true" style={{ fontSize: 16, color: ORANGE, opacity: 0.4 }}>─── ₿ ───</div>
         </div>
-        <div>
+        <div lang={lang}>
           {content.map((para, i) => {
             if (para === "---") return (
-              <div key={i} style={{ textAlign: "center", margin: "32px 0", fontSize: 16, color: ORANGE, opacity: 0.3 }}>─── ₿ ───</div>
+              <div key={i} aria-hidden="true" style={{ textAlign: "center", margin: "32px 0", fontSize: 16, color: ORANGE, opacity: 0.3 }}>─── ₿ ───</div>
             );
             const isShortDialogue = para.startsWith("\u201C") || para.startsWith("\u300C") || (para.startsWith('"') && para.length < 80);
             const isShort = isShortDialogue && para.length < 80;
             return (
               <p key={i} style={{
-                fontSize: 16, color: "rgba(255,255,255,.75)", fontFamily: "'Georgia',serif",
+                fontSize: 16, color: "rgba(255,255,255,.8)", fontFamily: "'Georgia',serif",
                 lineHeight: 1.85, margin: isShort ? "0 0 8px" : "0 0 20px",
                 textIndent: isShort ? 0 : 24,
               }}>{para}</p>
@@ -450,26 +470,26 @@ function TaleDetail({ tale, onBack, go }) {
         {endnote && (
           <>
             <div style={{ textAlign: "center", marginTop: 48, marginBottom: 24 }}>
-              <div style={{ fontSize: 16, color: ORANGE, opacity: 0.3 }}>─── ₿ ───</div>
+              <div aria-hidden="true" style={{ fontSize: 16, color: ORANGE, opacity: 0.3 }}>─── ₿ ───</div>
             </div>
             <div style={{ maxWidth: 480, margin: "0 auto", padding: "0 12px" }}>
               {endnote.split("\n\n").map((block, i) => (
-                <p key={i} style={{ fontSize: 13, color: "rgba(255,255,255,.45)", fontFamily: "'Georgia',serif", fontStyle: "italic", lineHeight: 1.7, margin: "0 0 12px", textAlign: "center" }}>{block}</p>
+                <p key={i} style={{ fontSize: 13, color: "rgba(255,255,255,.64)", fontFamily: "'Georgia',serif", fontStyle: "italic", lineHeight: 1.7, margin: "0 0 12px", textAlign: "center" }}>{block}</p>
               ))}
               {endnoteCloser && (
-                <p style={{ fontSize: 13, color: ORANGE, fontFamily: "'Georgia',serif", fontStyle: "italic", lineHeight: 1.7, margin: "16px 0 0", textAlign: "center", opacity: .7 }}>{endnoteCloser}</p>
+                <p style={{ fontSize: 13, color: ORANGE, fontFamily: "'Georgia',serif", fontStyle: "italic", lineHeight: 1.7, margin: "16px 0 0", textAlign: "center", opacity: .9 }}>{endnoteCloser}</p>
               )}
             </div>
           </>
         )}
         {!endnote && (
           <div style={{ textAlign: "center", marginTop: 48, marginBottom: 32 }}>
-            <div style={{ fontSize: 16, color: ORANGE, opacity: 0.3 }}>─── ₿ ───</div>
+            <div aria-hidden="true" style={{ fontSize: 16, color: ORANGE, opacity: 0.3 }}>─── ₿ ───</div>
           </div>
         )}
         <div style={{ textAlign: "center", marginTop: endnote ? 32 : 0 }}>
-          <div style={{ fontSize: 10, color: "rgba(255,255,255,.15)", fontFamily: "monospace", letterSpacing: ".12em", marginBottom: 12 }}>FLOOR</div>
-          <div style={{ fontSize: 12, color: "rgba(255,255,255,.35)", fontFamily: "monospace" }}>{tale.floor}</div>
+          <div style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".12em", marginBottom: 12 }}>FLOOR</div>
+          <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)", fontFamily: "monospace" }}>{tale.floor}</div>
         </div>
         {tale.file && (
           <div style={{ textAlign: "center", marginTop: 32 }}>
@@ -498,9 +518,9 @@ function AfterTale({ tale, lang, go }) {
       <PageLink to={talePath(next)} go={go} style={{ background: "rgba(247,147,26,0.06)", border: "1px solid rgba(247,147,26,0.35)", borderRadius: 10, padding: 24 }}>
         <div style={{ fontSize: 11, color: ORANGE, fontFamily: "monospace", letterSpacing: ".15em", fontWeight: 700, marginBottom: 10 }}>NEXT TALE →</div>
         <div style={{ fontSize: 22, fontWeight: 700, color: "#fff", fontFamily: "'Georgia',serif", marginBottom: 8 }}>{next.translations?.[lang]?.title || next.title}</div>
-        <p style={{ fontSize: 14, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: 0, fontStyle: "italic" }}>{next.teaser}</p>
+        <p style={{ fontSize: 14, color: "rgba(255,255,255,.7)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: 0, fontStyle: "italic" }}>{next.teaser}</p>
       </PageLink>
-      <p style={{ fontSize: 14, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: "20px 0 0", textAlign: "center" }}>
+      <p style={{ fontSize: 14, color: "rgba(255,255,255,.7)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: "20px 0 0", textAlign: "center" }}>
         Want to hear about new tales?<br />
         <a href={NEWSLETTER_URL} target="_blank" rel="noopener" style={{ display: "inline-block", padding: "10px 0", color: ORANGE }}>Get the michaelcaffrey.ai newsletter</a>
       </p>
@@ -517,13 +537,13 @@ function BookList({ onBack, onPick }) {
     <div style={{ minHeight: "100vh", background: DARK, position: "relative", overflow: "hidden" }}>
       <Embers /><Noise /><Glow h={300} o={0.06} />
       <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 12, position: "relative", zIndex: 2 }}>
-        <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.5)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
-        <span style={{ fontSize: 11, color: "rgba(255,255,255,.2)", fontFamily: "monospace" }}>/ BOOKS</span>
+        <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.64)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
+        <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>/ BOOKS</span>
       </div>
       <div style={{ textAlign: "center", padding: "20px 24px 40px", position: "relative", zIndex: 2 }}>
-        <div style={{ fontSize: 32, marginBottom: 12 }}>📖</div>
-        <h2 style={{ fontSize: "clamp(24px,4vw,36px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>Books</h2>
-        <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", fontFamily: "'Georgia',serif", fontStyle: "italic" }}>Novels and novellas set in The 21M Hotel</p>
+        <div aria-hidden="true" style={{ fontSize: 32, marginBottom: 12 }}>📖</div>
+        <h1 style={{ fontSize: "clamp(24px,4vw,36px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>Books</h1>
+        <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic" }}>Novels and novellas set in The 21M Hotel</p>
       </div>
       <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 24px 40px", position: "relative", zIndex: 2 }}>
         {BOOKS.map((b, i) => (
@@ -533,21 +553,21 @@ function BookList({ onBack, onPick }) {
           }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
               <div>
-                <h3 style={{ fontSize: 20, fontWeight: 700, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 4px" }}>{b.title}</h3>
+                <h2 style={{ fontSize: 20, fontWeight: 700, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 4px" }}>{b.title}</h2>
                 <div style={{ fontSize: 11, color: ORANGE, fontFamily: "monospace", letterSpacing: ".1em", opacity: .8 }}>{b.genre.toUpperCase()}</div>
               </div>
               <div style={{ padding: "4px 10px", background: "rgba(247,147,26,.15)", borderRadius: 20, fontSize: 10, color: ORANGE, fontFamily: "monospace", fontWeight: 600, whiteSpace: "nowrap" }}>{b.words} WORDS</div>
             </div>
-            <p style={{ fontSize: 14, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: "0 0 16px", fontStyle: "italic" }}>"{b.tagline}"</p>
-            <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: 0 }}>{b.description}</p>
+            <p style={{ fontSize: 14, color: "rgba(255,255,255,.7)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: "0 0 16px", fontStyle: "italic" }}>"{b.tagline}"</p>
+            <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: 0 }}>{b.description}</p>
             <div style={{ display: "flex", gap: 16, marginTop: 16, paddingTop: 16, borderTop: "1px solid rgba(255,255,255,.05)", flexWrap: "wrap" }}>
               <Meta label="FLOORS" value={b.floor} /><Meta label="HEAT" value={b.heat} /><Meta label="CHAPTERS" value={b.chapters} /><Meta label="BIBLE" value={b.bible} />
             </div>
           </div>
         ))}
         <div style={{ border: "1px dashed rgba(255,255,255,.08)", borderRadius: 10, padding: 32, textAlign: "center", marginTop: 16, opacity: v ? 1 : 0, transition: "opacity .6s ease .4s" }}>
-          <div style={{ fontSize: 13, color: "rgba(255,255,255,.15)", fontFamily: "monospace", letterSpacing: ".1em" }}>MORE STORIES COMING</div>
-          <div style={{ fontSize: 11, color: "rgba(255,255,255,.08)", fontFamily: "monospace", marginTop: 8 }}>The Hotel has 21,000,000 floors. We've barely begun.</div>
+          <div style={{ fontSize: 13, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".1em" }}>MORE STORIES COMING</div>
+          <div style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace", marginTop: 8 }}>The Hotel has 21,000,000 floors. We've barely begun.</div>
         </div>
       </div>
       <Support />
@@ -566,12 +586,12 @@ function BookDetail({ book, onBack }) {
       <div style={{ position: "relative", height: 200, overflow: "hidden" }}>
         <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at center top,rgba(247,147,26,.15),rgba(247,147,26,.03) 60%,transparent)" }} />
         <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 100, background: `linear-gradient(to top,${DARK},transparent)` }} />
-        <button onClick={onBack} style={{ position: "absolute", top: 20, left: 20, background: "rgba(0,0,0,.5)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.6)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace", zIndex: 3 }}>← BACK</button>
+        <button onClick={onBack} style={{ position: "absolute", top: 20, left: 20, background: "rgba(0,0,0,.5)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.7)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace", zIndex: 3 }}>← BACK</button>
       </div>
       <div style={{ maxWidth: 600, margin: "-60px auto 0", padding: "0 24px 40px", position: "relative", zIndex: 2, opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(20px)", transition: "all .6s cubic-bezier(.22,1,.36,1)" }}>
-        <div style={{ fontSize: 11, color: ORANGE, fontFamily: "monospace", letterSpacing: ".15em", marginBottom: 8, opacity: .7 }}>{book.genre.toUpperCase()}</div>
+        <div style={{ fontSize: 11, color: ORANGE, fontFamily: "monospace", letterSpacing: ".15em", marginBottom: 8, opacity: .9 }}>{book.genre.toUpperCase()}</div>
         <h1 style={{ fontSize: "clamp(28px,5vw,40px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px", lineHeight: 1.1 }}>{book.title}</h1>
-        <p style={{ fontSize: 16, color: "rgba(255,255,255,.5)", fontFamily: "'Georgia',serif", fontStyle: "italic", margin: "0 0 24px", lineHeight: 1.5 }}>{book.tagline}</p>
+        <p style={{ fontSize: 16, color: "rgba(255,255,255,.64)", fontFamily: "'Georgia',serif", fontStyle: "italic", margin: "0 0 24px", lineHeight: 1.5 }}>{book.tagline}</p>
         <div style={{ marginBottom: 32 }}>
           <a href={`/books/${book.file}`} download={book.file} style={{
             display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none",
@@ -580,7 +600,7 @@ function BookDetail({ book, onBack }) {
           }}>↓ DOWNLOAD BOOK</a>
         </div>
         <div style={{ background: "rgba(255,255,255,.02)", border: "1px solid rgba(255,255,255,.06)", borderRadius: 10, padding: 24, marginBottom: 20 }}>
-          <p style={{ fontSize: 15, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", lineHeight: 1.7, margin: 0 }}>{book.description}</p>
+          <p style={{ fontSize: 15, color: "rgba(255,255,255,.7)", fontFamily: "'Georgia',serif", lineHeight: 1.7, margin: 0 }}>{book.description}</p>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 20 }}>
           <Stat label="FLOOR RANGE" value={book.floor} /><Stat label="TEMPERATURE" value={book.heat} />
@@ -588,7 +608,7 @@ function BookDetail({ book, onBack }) {
           <Stat label="CANON BIBLE" value={book.bible?.toUpperCase()} />
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {book.themes.map(t => <span key={t} style={{ padding: "5px 12px", background: "rgba(247,147,26,.08)", border: "1px solid rgba(247,147,26,.15)", borderRadius: 20, fontSize: 11, color: "rgba(247,147,26,.7)", fontFamily: "monospace" }}>{t}</span>)}
+          {book.themes.map(t => <span key={t} style={{ padding: "5px 12px", background: "rgba(247,147,26,.08)", border: "1px solid rgba(247,147,26,.15)", borderRadius: 20, fontSize: 11, color: "rgba(247,147,26,.9)", fontFamily: "monospace" }}>{t}</span>)}
         </div>
       </div>
       <Support />
@@ -599,7 +619,7 @@ function BookDetail({ book, onBack }) {
 /* ─── Floors Explorer ─── */
 
 // On the list of floors, and on each floor's own page: someone sent straight to a floor hasn't seen the list.
-function FictionNote({ color = "rgba(255,255,255,.15)" }) {
+function FictionNote({ color = "rgba(255,255,255,.55)" }) {
   return <p style={{ fontSize: 10, color, fontFamily: "monospace", marginTop: 10, textAlign: "center", lineHeight: 1.6, maxWidth: 420, marginLeft: "auto", marginRight: "auto" }}>The 21M Hotel is set in 2140, when all 21 million floors have been built. Everything here is fantasy, prediction, and hope for the future.</p>;
 }
 
@@ -611,13 +631,13 @@ function FloorsList({ onBack, go }) {
     <div style={{ minHeight: "100vh", background: DARK, position: "relative", overflow: "hidden" }}>
       <Embers /><Noise /><Glow h={300} o={0.06} />
       <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 12, position: "relative", zIndex: 2 }}>
-        <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.5)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
-        <span style={{ fontSize: 11, color: "rgba(255,255,255,.2)", fontFamily: "monospace" }}>/ THE FLOORS</span>
+        <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.64)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
+        <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>/ THE FLOORS</span>
       </div>
       <div style={{ textAlign: "center", padding: "20px 24px 40px", position: "relative", zIndex: 2 }}>
-        <div style={{ fontSize: 32, marginBottom: 12 }}>🏨</div>
-        <h2 style={{ fontSize: "clamp(24px,4vw,36px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>Get to Know the Floors</h2>
-        <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", fontFamily: "'Georgia',serif", fontStyle: "italic" }}>The Hotel is twenty-one million floors of civilization stacked on ice</p>
+        <div aria-hidden="true" style={{ fontSize: 32, marginBottom: 12 }}>🏨</div>
+        <h1 style={{ fontSize: "clamp(24px,4vw,36px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>Get to Know the Floors</h1>
+        <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic" }}>The Hotel is twenty-one million floors of civilization stacked on ice</p>
         <FictionNote />
       </div>
       <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 24px 40px", position: "relative", zIndex: 2 }}>
@@ -629,12 +649,12 @@ function FloorsList({ onBack, go }) {
             transition: `all .6s cubic-bezier(.22,1,.36,1) ${Math.min(i, 8) * .06}s`, marginBottom: 10,
             display: "flex", alignItems: "center", gap: 16,
           }}>
-            <span style={{ fontSize: 28, width: 36, textAlign: "center", flexShrink: 0 }}>{floor.icon}</span>
+            <span aria-hidden="true" style={{ fontSize: 28, width: 36, textAlign: "center", flexShrink: 0 }}>{floor.icon}</span>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <h3 style={{ fontSize: 17, fontWeight: 700, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 3px" }}>{floor.name}</h3>
-              <div style={{ fontSize: 10, color: "rgba(255,255,255,.3)", fontFamily: "monospace", letterSpacing: ".08em" }}>{floor.floorRange}</div>
+              <h2 style={{ fontSize: 17, fontWeight: 700, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 3px" }}>{floor.name}</h2>
+              <div style={{ fontSize: 10, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".08em" }}>{floor.floorRange}</div>
             </div>
-            <span style={{ color: "rgba(255,255,255,.15)", fontSize: 18, flexShrink: 0 }}>›</span>
+            <span aria-hidden="true" style={{ color: "rgba(255,255,255,.55)", fontSize: 18, flexShrink: 0 }}>›</span>
           </PageLink>
         ))}
       </div>
@@ -647,39 +667,40 @@ function FloorsList({ onBack, go }) {
 
 function FloorDetail({ floor, onBack }) {
   const [v, setV] = useState(false);
+  const accent = readable(floor.accent);
   useEffect(() => { setTimeout(() => setV(true), 50); }, []);
   return (
     <div style={{ minHeight: "100vh", background: DARK, position: "relative", overflow: "hidden" }}>
       <Embers /><Noise /><Glow h={300} o={0.06} />
       <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 12, position: "relative", zIndex: 2 }}>
-        <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.5)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← FLOORS</button>
-        <span style={{ fontSize: 11, color: "rgba(255,255,255,.2)", fontFamily: "monospace" }}>/ THE 21M HOTEL</span>
+        <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.64)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← FLOORS</button>
+        <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>/ THE 21M HOTEL</span>
       </div>
       <div style={{ maxWidth: 600, margin: "0 auto", padding: "12px 24px 40px", position: "relative", zIndex: 2, opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(20px)", transition: "all .6s cubic-bezier(.22,1,.36,1)" }}>
         <div style={{ background: "rgba(255,255,255,.02)", border: `1px solid ${floor.accent}33`, borderRadius: 10, padding: "28px 24px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 6 }}>
-            <span style={{ fontSize: 36 }}>{floor.icon}</span>
+            <span aria-hidden="true" style={{ fontSize: 36 }}>{floor.icon}</span>
             <div>
-              <h1 style={{ fontSize: 22, fontWeight: 700, color: floor.accent, fontFamily: "'Georgia',serif", margin: 0 }}>{floor.name}</h1>
-              <div style={{ fontSize: 10, color: "rgba(255,255,255,.3)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 2 }}>{floor.floorRange}</div>
+              <h1 style={{ fontSize: 22, fontWeight: 700, color: accent, fontFamily: "'Georgia',serif", margin: 0 }}>{floor.name}</h1>
+              <div style={{ fontSize: 10, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 2 }}>{floor.floorRange}</div>
             </div>
           </div>
-          <p style={{ fontSize: 14, color: "rgba(255,255,255,.45)", fontFamily: "'Georgia',serif", fontStyle: "italic", margin: "8px 0 20px" }}>{floor.tagline}</p>
+          <p style={{ fontSize: 14, color: "rgba(255,255,255,.64)", fontFamily: "'Georgia',serif", fontStyle: "italic", margin: "8px 0 20px" }}>{floor.tagline}</p>
           <div style={{ width: 30, height: 1, background: `${floor.accent}44`, marginBottom: 20 }} />
-          <p style={{ fontSize: 14, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", lineHeight: 1.75, margin: "0 0 20px" }}>{floor.description}</p>
+          <p style={{ fontSize: 14, color: "rgba(255,255,255,.7)", fontFamily: "'Georgia',serif", lineHeight: 1.75, margin: "0 0 20px" }}>{floor.description}</p>
           <div style={{ background: "rgba(0,0,0,.3)", borderLeft: `2px solid ${floor.accent}44`, padding: "14px 18px", borderRadius: "0 6px 6px 0" }}>
-            <p style={{ fontSize: 13, fontStyle: "italic", color: "rgba(255,255,255,.4)", lineHeight: 1.7, margin: 0, fontFamily: "'Georgia',serif" }}>{floor.lore}</p>
+            <p style={{ fontSize: 13, fontStyle: "italic", color: "rgba(255,255,255,.6)", lineHeight: 1.7, margin: 0, fontFamily: "'Georgia',serif" }}>{floor.lore}</p>
           </div>
           {floor.link && (
             <a href={floor.link.url} target="_blank" rel="noopener noreferrer" style={{
               display: "inline-flex", alignItems: "center", gap: 8, marginTop: 20,
               padding: "12px 24px", background: "rgba(247,147,26,0.1)", border: `1px solid ${floor.accent}44`,
-              borderRadius: 6, color: floor.accent, fontSize: 11, fontFamily: "monospace", fontWeight: 600,
+              borderRadius: 6, color: accent, fontSize: 11, fontFamily: "monospace", fontWeight: 600,
               letterSpacing: ".05em", textDecoration: "none",
             }}>{floor.link.label}</a>
           )}
         </div>
-        <div style={{ marginTop: 24 }}><FictionNote color="rgba(255,255,255,.45)" /></div>
+        <div style={{ marginTop: 24 }}><FictionNote color="rgba(255,255,255,.64)" /></div>
       </div>
       <Support />
     </div>
@@ -696,17 +717,17 @@ function GlossaryEntry({ item }) {
       border: "1px solid", borderColor: open ? "rgba(247,147,26,0.15)" : "rgba(255,255,255,.06)",
       borderRadius: 10, marginBottom: 8, transition: "all 0.2s ease", overflow: "hidden",
     }}>
-      <div onClick={() => setOpen(!open)} style={{ padding: "16px 20px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ width: "100%", background: "none", border: "none", textAlign: "left", padding: "16px 20px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <div>
           <span style={{ fontSize: 17, fontWeight: 700, color: open ? ORANGE : "#fff", fontFamily: "'Georgia',serif", transition: "color 0.2s" }}>{item.term}</span>
-          {item.aka && <span style={{ fontSize: 10, color: "rgba(255,255,255,.25)", fontFamily: "monospace", marginLeft: 10 }}>aka "{item.aka}"</span>}
+          {item.aka && <span style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", marginLeft: 10 }}>aka "{item.aka}"</span>}
         </div>
-        <span style={{ color: "rgba(255,255,255,.15)", fontSize: 18, transform: open ? "rotate(90deg)" : "rotate(0deg)", transition: "transform 0.2s", flexShrink: 0 }}>›</span>
-      </div>
+        <span aria-hidden="true" style={{ color: "rgba(255,255,255,.55)", fontSize: 18, transform: open ? "rotate(90deg)" : "rotate(0deg)", transition: "transform 0.2s", flexShrink: 0 }}>›</span>
+      </button>
       {open && (
         <div style={{ padding: "0 20px 20px", animation: "floorFadeIn 0.3s ease" }}>
           <div style={{ width: 24, height: 1, background: "rgba(247,147,26,0.2)", marginBottom: 14 }} />
-          <p style={{ fontSize: 14, color: "rgba(255,255,255,.55)", fontFamily: "'Georgia',serif", lineHeight: 1.75, margin: 0 }}>{item.definition}</p>
+          <p style={{ fontSize: 14, color: "rgba(255,255,255,.7)", fontFamily: "'Georgia',serif", lineHeight: 1.75, margin: 0 }}>{item.definition}</p>
         </div>
       )}
     </div>
@@ -726,16 +747,16 @@ function GlossaryScreen({ onBack }) {
     <div style={{ minHeight: "100vh", background: DARK, position: "relative", overflow: "hidden" }}>
       <Embers /><Noise /><Glow h={300} o={0.06} />
       <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 12, position: "relative", zIndex: 2 }}>
-        <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.5)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
-        <span style={{ fontSize: 11, color: "rgba(255,255,255,.2)", fontFamily: "monospace" }}>/ GLOSSARY</span>
+        <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.64)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
+        <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>/ GLOSSARY</span>
       </div>
       <div style={{ textAlign: "center", padding: "20px 24px 32px", position: "relative", zIndex: 2 }}>
-        <div style={{ fontSize: 32, marginBottom: 12 }}>📜</div>
-        <h2 style={{ fontSize: "clamp(24px,4vw,36px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>Glossary</h2>
-        <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", fontFamily: "'Georgia',serif", fontStyle: "italic", marginBottom: 24 }}>The language of the Hotel. Learn it or freeze.</p>
+        <div aria-hidden="true" style={{ fontSize: 32, marginBottom: 12 }}>📜</div>
+        <h1 style={{ fontSize: "clamp(24px,4vw,36px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>Glossary</h1>
+        <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic", marginBottom: 24 }}>The language of the Hotel. Learn it or freeze.</p>
         <div style={{ maxWidth: 400, margin: "0 auto" }}>
-          <input type="text" placeholder="Search terms..." value={search} onChange={(e) => setSearch(e.target.value)}
-            style={{ width: "100%", padding: "10px 16px", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, color: "#fff", fontSize: 13, fontFamily: "monospace", outline: "none", boxSizing: "border-box" }} />
+          <input type="text" aria-label="Search the glossary" placeholder="Search terms..." value={search} onChange={(e) => setSearch(e.target.value)}
+            style={{ width: "100%", padding: "10px 16px", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.4)", borderRadius: 6, color: "#fff", fontSize: 13, fontFamily: "monospace", boxSizing: "border-box" }} />
         </div>
       </div>
       <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 24px 40px", position: "relative", zIndex: 2 }}>
@@ -746,7 +767,7 @@ function GlossaryScreen({ onBack }) {
         ))}
         {filtered.length === 0 && (
           <div style={{ textAlign: "center", padding: "40px 0" }}>
-            <p style={{ fontSize: 13, color: "rgba(255,255,255,.2)", fontFamily: "monospace", fontStyle: "italic" }}>No terms found. The Hotel keeps some secrets.</p>
+            <p role="status" style={{ fontSize: 13, color: "rgba(255,255,255,.55)", fontFamily: "monospace", fontStyle: "italic" }}>No terms found. The Hotel keeps some secrets.</p>
           </div>
         )}
       </div>
@@ -777,7 +798,8 @@ function BigFire({ intensity = 1 }) {
     const c = ref.current; if (!c) return;
     const ctx = c.getContext("2d"); let w, h;
     const resize = () => { w = c.width = window.innerWidth; h = c.height = window.innerHeight; };
-    resize(); window.addEventListener("resize", resize);
+    const onResize = () => { resize(); if (holdStill()) draw(); };
+    resize(); window.addEventListener("resize", onResize);
     const count = 200;
     const P = Array.from({ length: count }, () => ({
       x: 0.3 + Math.random() * 0.4, y: 0.3 + Math.random() * 0.7,
@@ -800,12 +822,12 @@ function BigFire({ intensity = 1 }) {
         g.addColorStop(0, col); g.addColorStop(1, "rgba(247,147,26,0)");
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x * w, p.y * h, rad, 0, Math.PI * 2); ctx.fill();
       }
-      anim.current = requestAnimationFrame(draw);
+      if (!holdStill()) anim.current = requestAnimationFrame(draw);
     };
     draw();
-    return () => { window.removeEventListener("resize", resize); cancelAnimationFrame(anim.current); };
+    return () => { window.removeEventListener("resize", onResize); cancelAnimationFrame(anim.current); };
   }, [intensity]);
-  return <canvas ref={ref} style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none" }} />;
+  return <canvas ref={ref} aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none" }} />;
 }
 
 function FireScreen({ onBack }) {
@@ -884,19 +906,19 @@ function FireScreen({ onBack }) {
 
       <div style={{ position: "relative", zIndex: 2 }}>
         <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 12 }}>
-          <button onClick={onBack} style={{ background: "rgba(0,0,0,.6)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.5)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
-          <span style={{ fontSize: 11, color: "rgba(255,255,255,.2)", fontFamily: "monospace" }}>/ THE FIRE</span>
+          <button onClick={onBack} style={{ background: "rgba(0,0,0,.6)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.64)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
+          <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>/ THE FIRE</span>
         </div>
 
         <div style={{ textAlign: "center", padding: "40px 24px 30px" }}>
-          <div style={{ fontSize: 48, marginBottom: 16, filter: `brightness(${0.8 + intensity * 0.4})` }}>🔥</div>
-          <h2 style={{ fontSize: "clamp(28px,5vw,42px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px", textShadow: "0 0 40px rgba(247,147,26,0.3)" }}>The Fire</h2>
-          <p style={{ fontSize: 13, color: "rgba(255,255,255,.35)", fontFamily: "'Georgia',serif", fontStyle: "italic" }}>Live from the Bitcoin blockchain</p>
+          <div aria-hidden="true" style={{ fontSize: 48, marginBottom: 16, filter: `brightness(${0.8 + intensity * 0.4})` }}>🔥</div>
+          <h1 style={{ fontSize: "clamp(28px,5vw,42px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px", textShadow: "0 0 40px rgba(247,147,26,0.3)" }}>The Fire</h1>
+          <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic" }}>Live from the Bitcoin blockchain</p>
         </div>
 
         {err && (
           <div style={{ textAlign: "center", padding: "40px 24px" }}>
-            <p style={{ fontSize: 13, color: "rgba(255,255,255,.3)", fontFamily: "monospace" }}>The Fire is beyond reach right now. Try again shortly.</p>
+            <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "monospace" }}>The Fire is beyond reach right now. Try again shortly.</p>
           </div>
         )}
 
@@ -906,31 +928,31 @@ function FireScreen({ onBack }) {
             {/* Days the Fire Has Burned */}
             <div style={card(true, true, 0.1)}>
               <div style={{ fontSize: "clamp(32px,6vw,48px)", fontWeight: 800, color: ORANGE, fontFamily: "'Georgia',serif", letterSpacing: "-0.02em" }}>{fmt(data.daysBurned)}</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.35)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>DAYS THE FIRE HAS BURNED</div>
+              <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>DAYS THE FIRE HAS BURNED</div>
             </div>
 
             {/* Floors Occupied */}
             <div style={card(true, true, 0.15)}>
               <div style={{ fontSize: "clamp(32px,6vw,48px)", fontWeight: 800, color: ORANGE, fontFamily: "'Georgia',serif", letterSpacing: "-0.02em" }}>{fmt(data.occupied)}</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.35)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>FLOORS OCCUPIED</div>
+              <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>FLOORS OCCUPIED</div>
             </div>
 
             {/* Floors Still to Be Built */}
             <div style={card(false, false, 0.2)}>
               <div style={{ fontSize: "clamp(32px,6vw,48px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", letterSpacing: "-0.02em" }}>{fmt(data.remaining)}</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.35)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>FLOORS STILL TO BE BUILT</div>
+              <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>FLOORS STILL TO BE BUILT</div>
             </div>
 
             {/* Price Per Floor */}
             <div style={card(true, true, 0.25)}>
               <div style={{ fontSize: "clamp(32px,6vw,48px)", fontWeight: 800, color: ORANGE, fontFamily: "'Georgia',serif", letterSpacing: "-0.02em" }}>{fmtUsd(data.price)}</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.35)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>PRICE PER FLOOR</div>
+              <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>PRICE PER FLOOR</div>
             </div>
 
             {/* The Hotel's Value */}
             <div style={card(true, true, 0.3)}>
               <div style={{ fontSize: "clamp(24px,5vw,36px)", fontWeight: 800, color: ORANGE, fontFamily: "'Georgia',serif", letterSpacing: "-0.02em" }}>{fmtTril(data.marketCap)}</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.35)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>THE HOTEL'S VALUE</div>
+              <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>THE HOTEL'S VALUE</div>
             </div>
 
             {/* The Fire's Hashrate */}
@@ -939,7 +961,7 @@ function FireScreen({ onBack }) {
               marginBottom: 14,
             }}>
               <div style={{ fontSize: "clamp(32px,6vw,48px)", fontWeight: 800, color: ORANGE, fontFamily: "'Georgia',serif", letterSpacing: "-0.02em" }}>{data.ehash} EH/s</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.35)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>THE FIRE'S HASHRATE</div>
+              <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>THE FIRE'S HASHRATE</div>
               <div style={{ marginTop: 14, height: 4, background: "rgba(255,255,255,0.05)", borderRadius: 2, overflow: "hidden" }}>
                 <div style={{ height: "100%", width: `${intensity * 100}%`, background: `linear-gradient(90deg, ${ORANGE}, #ff6a00)`, borderRadius: 2, transition: "width 1s ease" }} />
               </div>
@@ -948,19 +970,19 @@ function FireScreen({ onBack }) {
             {/* Time Until Next Halving */}
             <div style={card(false, false, 0.4)}>
               <div style={{ fontSize: "clamp(28px,5vw,40px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", letterSpacing: "-0.02em" }}>{fmt(data.halvingDays)} DAYS</div>
-              <div style={{ fontSize: 13, color: "rgba(255,255,255,.25)", fontFamily: "monospace", marginTop: 4 }}>{data.halvingHours} hours</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.35)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>UNTIL THE NEXT HALVING</div>
+              <div style={{ fontSize: 13, color: "rgba(255,255,255,.55)", fontFamily: "monospace", marginTop: 4 }}>{data.halvingHours} hours</div>
+              <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>UNTIL THE NEXT HALVING</div>
             </div>
 
             <div style={{ textAlign: "center", marginTop: 24, opacity: v ? 1 : 0, transition: "opacity 1s ease .6s" }}>
-              <p style={{ fontSize: 11, color: "rgba(255,255,255,.15)", fontFamily: "monospace", letterSpacing: ".1em" }}>LIVE DATA · REFRESHES EVERY 30 SECONDS</p>
+              <p style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".1em" }}>LIVE DATA · REFRESHES EVERY 30 SECONDS</p>
             </div>
           </div>
         )}
 
         {!data && !err && (
           <div style={{ textAlign: "center", padding: "60px 24px" }}>
-            <div style={{ fontSize: 13, color: "rgba(247,147,26,.4)", fontFamily: "monospace", animation: "pulse 2s ease-in-out infinite" }}>Reaching the Fire...</div>
+            <div role="status" style={{ fontSize: 13, color: "rgba(247,147,26,.9)", fontFamily: "monospace", animation: "pulse 2s ease-in-out infinite" }}>Reaching the Fire...</div>
           </div>
         )}
       </div>
@@ -976,28 +998,28 @@ const FLOOR_TIERS = [
     floor: "Floor 1",
     zone: "The Bottom",
     desc: "The coldest habitable space in the Hotel. No room. No warmth. You sleep in shifts. You eat what you can find. The view screens show warm, empty floors above you twenty-four hours a day. You own almost nothing — and almost nothing is exactly what it feels like.",
-    color: "#4466aa",
+    color: "#8aa3dc",
   },
   {
     max: 1000,
     floor: "Floors 2–3",
     zone: "The Bottom",
     desc: "Marginally better than Floor 1. You have a cubicle. You might have a blanket that isn't shared. The cold is still in your lungs every morning. You can see Floor 1 below you and you're grateful you're not there. You can see Floor 4 above you and you'd do anything to get there.",
-    color: "#4466aa",
+    color: "#8aa3dc",
   },
   {
     max: 10000,
     floor: "Floors 4–50",
     zone: "The Lower Floors",
     desc: "You climbed out. The cold is still there but it doesn't own you anymore. Small businesses. Trade schools. Families who are building something. You can feel the warmth above you — not on your skin, not yet, but in the idea that things are getting better. Don't look down.",
-    color: "#557799",
+    color: "#86a8c8",
   },
   {
     max: 100000,
     floor: "Floors 50–5,000",
     zone: "The Mid-Floors",
     desc: "You crossed the line. Space to yourself. A door that locks. Air that doesn't hurt to breathe. You're not comfortable yet — but you're not suffering. The view screens still show warmer floors above, but you've stopped watching them with desperation. Now you watch them with a plan.",
-    color: "#887744",
+    color: "#b8a262",
   },
   {
     max: 1000000,
@@ -1044,7 +1066,10 @@ function FindFloorScreen({ onBack }) {
 
   useEffect(() => {
     if (showResult && resultRef.current) {
-      setTimeout(() => resultRef.current.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
+      setTimeout(() => {
+        resultRef.current?.focus({ preventScroll: true });
+        resultRef.current?.scrollIntoView({ behavior: holdStill() ? "auto" : "smooth", block: "start" });
+      }, 100);
     }
   }, [showResult]);
 
@@ -1111,7 +1136,7 @@ function FindFloorScreen({ onBack }) {
   const tabStyle = (active) => ({
     flex: 1, padding: "10px 12px", background: active ? "rgba(247,147,26,0.12)" : "rgba(255,255,255,0.02)",
     border: "1px solid", borderColor: active ? "rgba(247,147,26,0.3)" : "rgba(255,255,255,0.06)",
-    borderRadius: 6, color: active ? ORANGE : "rgba(255,255,255,.35)", fontSize: 11, fontWeight: 600,
+    borderRadius: 6, color: active ? ORANGE : "rgba(255,255,255,.6)", fontSize: 11, fontWeight: 600,
     fontFamily: "monospace", letterSpacing: ".08em", cursor: "pointer", textAlign: "center",
   });
 
@@ -1121,14 +1146,14 @@ function FindFloorScreen({ onBack }) {
 
       <div style={{ position: "relative", zIndex: 2 }}>
         <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 12 }}>
-          <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.5)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
-          <span style={{ fontSize: 11, color: "rgba(255,255,255,.2)", fontFamily: "monospace" }}>/ FIND YOUR FLOOR</span>
+          <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.64)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
+          <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>/ FIND YOUR FLOOR</span>
         </div>
 
         <div style={{ textAlign: "center", padding: "40px 24px 32px" }}>
-          <div style={{ fontSize: 48, marginBottom: 16 }}>🗝</div>
-          <h2 style={{ fontSize: "clamp(28px,5vw,42px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>Find Your Floor</h2>
-          <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", fontFamily: "'Georgia',serif", fontStyle: "italic", maxWidth: 400, margin: "0 auto" }}>The Hotel knows where you belong. Check in below.</p>
+          <div aria-hidden="true" style={{ fontSize: 48, marginBottom: 16 }}>🗝</div>
+          <h1 style={{ fontSize: "clamp(28px,5vw,42px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>Find Your Floor</h1>
+          <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic", maxWidth: 400, margin: "0 auto" }}>The Hotel knows where you belong. Check in below.</p>
         </div>
 
         <div style={{
@@ -1137,9 +1162,9 @@ function FindFloorScreen({ onBack }) {
           transition: "all .6s cubic-bezier(.22,1,.36,1) .1s",
         }}>
           {/* Mode Toggle */}
-          <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
-            <div onClick={() => { setMode("sats"); reset(); }} style={tabStyle(mode === "sats")}>I KNOW MY SATS</div>
-            <div onClick={() => { setMode("wallet"); reset(); }} style={tabStyle(mode === "wallet")}>CHECK THE LEDGER</div>
+          <div role="group" aria-label="How to check in" style={{ display: "flex", gap: 8, marginBottom: 20 }}>
+            <button type="button" aria-pressed={mode === "sats"} onClick={() => { setMode("sats"); reset(); }} style={tabStyle(mode === "sats")}>I KNOW MY SATS</button>
+            <button type="button" aria-pressed={mode === "wallet"} onClick={() => { setMode("wallet"); reset(); }} style={tabStyle(mode === "wallet")}>CHECK THE LEDGER</button>
           </div>
 
           {mode === "sats" && (
@@ -1148,14 +1173,15 @@ function FindFloorScreen({ onBack }) {
                 <input
                   type="text"
                   inputMode="numeric"
+                  aria-label="Your sats"
                   placeholder="Enter your sats..."
                   value={input}
                   onChange={(e) => setInput(e.target.value.replace(/[^0-9,]/g, ""))}
                   onKeyDown={handleKeyDown}
                   style={{
                     width: "100%", padding: "16px 20px", background: "rgba(255,255,255,0.04)",
-                    border: "1px solid rgba(247,147,26,0.2)", borderRadius: 8, color: "#fff",
-                    fontSize: 20, fontFamily: "'Georgia',serif", fontWeight: 700, outline: "none",
+                    border: "1px solid rgba(247,147,26,0.6)", borderRadius: 8, color: "#fff",
+                    fontSize: 20, fontFamily: "'Georgia',serif", fontWeight: 700,
                     boxSizing: "border-box", textAlign: "center", letterSpacing: "0.02em",
                   }}
                 />
@@ -1165,7 +1191,7 @@ function FindFloorScreen({ onBack }) {
                 borderRadius: 8, color: DARK, fontSize: 14, fontWeight: 700, fontFamily: "monospace",
                 letterSpacing: ".08em", cursor: "pointer",
               }}>CHECK IN</button>
-              <p style={{ fontSize: 11, color: "rgba(255,255,255,.2)", fontFamily: "monospace", textAlign: "center", marginTop: 12 }}>1 BTC = 100,000,000 sats</p>
+              <p style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace", textAlign: "center", marginTop: 12 }}>1 BTC = 100,000,000 sats</p>
             </>
           )}
 
@@ -1174,14 +1200,15 @@ function FindFloorScreen({ onBack }) {
               <div style={{ marginBottom: 16 }}>
                 <input
                   type="text"
+                  aria-label="Your public Bitcoin address"
                   placeholder="Paste your public address..."
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   onKeyDown={handleKeyDown}
                   style={{
                     width: "100%", padding: "14px 16px", background: "rgba(255,255,255,0.04)",
-                    border: "1px solid rgba(247,147,26,0.2)", borderRadius: 8, color: "#fff",
-                    fontSize: 13, fontFamily: "monospace", outline: "none",
+                    border: "1px solid rgba(247,147,26,0.6)", borderRadius: 8, color: "#fff",
+                    fontSize: 13, fontFamily: "monospace",
                     boxSizing: "border-box", wordBreak: "break-all",
                   }}
                 />
@@ -1191,19 +1218,19 @@ function FindFloorScreen({ onBack }) {
                 border: "none", borderRadius: 8, color: DARK, fontSize: 14, fontWeight: 700,
                 fontFamily: "monospace", letterSpacing: ".08em", cursor: loading ? "wait" : "pointer",
               }}>{loading ? "CHECKING THE LEDGER..." : "CHECK THE LEDGER"}</button>
-              <p style={{ fontSize: 10, color: "rgba(255,255,255,.2)", fontFamily: "monospace", textAlign: "center", marginTop: 12, lineHeight: 1.6 }}>Your public address only. Your keys stay yours. The Ledger never asks for permission — it only tells the truth.</p>
+              <p style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", textAlign: "center", marginTop: 12, lineHeight: 1.6 }}>Your public address only. Your keys stay yours. The Ledger never asks for permission — it only tells the truth.</p>
             </>
           )}
 
           {err && (
-            <div style={{ marginTop: 16, padding: "14px 18px", background: "rgba(255,80,80,0.08)", border: "1px solid rgba(255,80,80,0.2)", borderRadius: 8, textAlign: "center" }}>
-              <p style={{ fontSize: 12, color: "rgba(255,150,150,.7)", fontFamily: "monospace", margin: 0 }}>{err}</p>
+            <div role="alert" style={{ marginTop: 16, padding: "14px 18px", background: "rgba(255,80,80,0.08)", border: "1px solid rgba(255,80,80,0.2)", borderRadius: 8, textAlign: "center" }}>
+              <p style={{ fontSize: 12, color: "#ffb0b0", fontFamily: "monospace", margin: 0 }}>{err}</p>
             </div>
           )}
         </div>
 
         {showResult && result && (
-          <div ref={resultRef} style={{
+          <div ref={resultRef} tabIndex={-1} role="group" aria-label="Your floor" style={{ outline: "none",
             maxWidth: 420, margin: "32px auto 0", padding: "0 24px 60px",
             animation: "floorFadeIn 0.6s ease",
           }}>
@@ -1215,9 +1242,9 @@ function FindFloorScreen({ onBack }) {
                 background: "rgba(247,147,26,0.06)", border: "1px solid rgba(247,147,26,0.15)",
                 borderRadius: 10, padding: "24px 24px", textAlign: "center", marginBottom: 14,
               }}>
-                <div style={{ fontSize: 9, color: "rgba(255,255,255,.25)", fontFamily: "monospace", letterSpacing: ".12em", marginBottom: 10 }}>THE LEDGER SAYS</div>
+                <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".12em", marginBottom: 10 }}>THE LEDGER SAYS</div>
                 <div style={{ fontSize: "clamp(28px,6vw,42px)", fontWeight: 800, color: ORANGE, fontFamily: "'Georgia',serif" }}>{fmt(result.sats)}</div>
-                <div style={{ fontSize: 13, color: "rgba(255,255,255,.35)", fontFamily: "monospace", marginTop: 4 }}>{btcEquiv(result.sats)}</div>
+                <div style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "monospace", marginTop: 4 }}>{btcEquiv(result.sats)}</div>
               </div>
             )}
 
@@ -1227,9 +1254,9 @@ function FindFloorScreen({ onBack }) {
               border: `1px solid ${result.tier.color}44`,
               borderRadius: 10, padding: "32px 24px", textAlign: "center", marginBottom: 16,
             }}>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.3)", fontFamily: "monospace", letterSpacing: ".12em", marginBottom: 12 }}>YOUR POSITION IN THE HOTEL</div>
+              <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".12em", marginBottom: 12 }}>YOUR POSITION IN THE HOTEL</div>
               <div style={{ fontSize: "clamp(28px,6vw,42px)", fontWeight: 800, color: result.tier.color, fontFamily: "'Georgia',serif", marginBottom: 4 }}>{result.tier.floor}</div>
-              <div style={{ fontSize: 14, color: "rgba(255,255,255,.5)", fontFamily: "'Georgia',serif", fontStyle: "italic" }}>{result.tier.zone}</div>
+              <div style={{ fontSize: 14, color: "rgba(255,255,255,.64)", fontFamily: "'Georgia',serif", fontStyle: "italic" }}>{result.tier.zone}</div>
             </div>
 
             {/* Floor Registry — Phase 2 */}
@@ -1246,13 +1273,13 @@ function FindFloorScreen({ onBack }) {
                   background: "rgba(247,147,26,0.04)", border: "1px solid rgba(247,147,26,0.12)",
                   borderRadius: 10, padding: "24px 20px", marginBottom: 16,
                 }}>
-                  <div style={{ fontSize: 9, color: "rgba(255,255,255,.25)", fontFamily: "monospace", letterSpacing: ".12em", marginBottom: 14, textAlign: "center" }}>FLOOR REGISTRY</div>
+                  <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".12em", marginBottom: 14, textAlign: "center" }}>FLOOR REGISTRY</div>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                     <div style={{ background: "rgba(0,0,0,0.2)", borderRadius: 8, padding: "14px 12px", textAlign: "center" }}>
                       <div style={{ fontSize: 20, fontWeight: 800, color: ORANGE, fontFamily: "'Georgia',serif" }}>
                         {fullFloors > 0 ? fmt(fullFloors) : "0"}
                       </div>
-                      <div style={{ fontSize: 9, color: "rgba(255,255,255,.25)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 4 }}>
+                      <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 4 }}>
                         {fullFloors === 1 ? "FULL FLOOR" : "FULL FLOORS"}
                       </div>
                     </div>
@@ -1260,21 +1287,21 @@ function FindFloorScreen({ onBack }) {
                       <div style={{ fontSize: 20, fontWeight: 800, color: fullFloors > 0 ? ORANGE : result.tier.color, fontFamily: "'Georgia',serif" }}>
                         {fullFloors > 0 ? partialPct + "%" : totalFloors >= 0.01 ? (totalFloors * 100).toFixed(1) + "%" : "< 0.01%"}
                       </div>
-                      <div style={{ fontSize: 9, color: "rgba(255,255,255,.25)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 4 }}>
+                      <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 4 }}>
                         {fullFloors > 0 ? "OF NEXT FLOOR" : "OF ONE FLOOR"}
                       </div>
                     </div>
                   </div>
                   <div style={{ marginTop: 12, textAlign: "center" }}>
-                    <div style={{ fontSize: 11, color: "rgba(255,255,255,.3)", fontFamily: "monospace" }}>
+                    <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace" }}>
                       {fmt(result.sats)} sats = {totalFloors >= 1 ? totalFloors.toFixed(4) : totalFloors >= 0.0001 ? totalFloors.toFixed(6) : totalFloors.toExponential(2)} floors
                     </div>
-                    <div style={{ fontSize: 10, color: "rgba(255,255,255,.2)", fontFamily: "monospace", marginTop: 4 }}>
+                    <div style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", marginTop: 4 }}>
                       You own {pctDisplay} of the entire Hotel
                     </div>
                   </div>
                   <div style={{ marginTop: 14, padding: "10px 14px", background: "rgba(0,0,0,0.2)", borderRadius: 6 }}>
-                    <div style={{ fontSize: 10, color: "rgba(255,255,255,.2)", fontFamily: "monospace", lineHeight: 1.7, textAlign: "center" }}>
+                    <div style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", lineHeight: 1.7, textAlign: "center" }}>
                       1 floor = 100,000,000 sats = 1 BTC
                       <br />
                       The Hotel has 21,000,000 floors. Every sat is space.
@@ -1289,11 +1316,11 @@ function FindFloorScreen({ onBack }) {
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
                 <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 8, padding: "16px 12px", textAlign: "center" }}>
                   <div style={{ fontSize: 18, fontWeight: 700, color: ORANGE, fontFamily: "'Georgia',serif" }}>{fmt(result.sats)}</div>
-                  <div style={{ fontSize: 9, color: "rgba(255,255,255,.25)", fontFamily: "monospace", letterSpacing: ".1em", marginTop: 4 }}>YOUR SATS</div>
+                  <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".1em", marginTop: 4 }}>YOUR SATS</div>
                 </div>
                 <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 8, padding: "16px 12px", textAlign: "center" }}>
                   <div style={{ fontSize: 14, fontWeight: 700, color: result.tier.color, fontFamily: "'Georgia',serif" }}>{result.tier.zone}</div>
-                  <div style={{ fontSize: 9, color: "rgba(255,255,255,.25)", fontFamily: "monospace", letterSpacing: ".1em", marginTop: 4 }}>YOUR ZONE</div>
+                  <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".1em", marginTop: 4 }}>YOUR ZONE</div>
                 </div>
               </div>
             )}
@@ -1303,16 +1330,16 @@ function FindFloorScreen({ onBack }) {
               background: "rgba(0,0,0,0.3)", borderLeft: `2px solid ${result.tier.color}44`,
               padding: "20px 20px", borderRadius: "0 8px 8px 0", marginBottom: 16,
             }}>
-              <p style={{ fontSize: 14, color: "rgba(255,255,255,.55)", fontFamily: "'Georgia',serif", lineHeight: 1.8, margin: 0 }}>{result.tier.desc}</p>
+              <p style={{ fontSize: 14, color: "rgba(255,255,255,.7)", fontFamily: "'Georgia',serif", lineHeight: 1.8, margin: 0 }}>{result.tier.desc}</p>
             </div>
 
             {/* Vertical Position Bar */}
             <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 10, padding: "20px 24px", marginBottom: 16 }}>
-              <div style={{ fontSize: 9, color: "rgba(255,255,255,.25)", fontFamily: "monospace", letterSpacing: ".1em", marginBottom: 12, textAlign: "center" }}>YOUR POSITION</div>
+              <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".1em", marginBottom: 12, textAlign: "center" }}>YOUR POSITION</div>
               <div style={{ position: "relative", height: 200, background: "rgba(255,255,255,0.02)", borderRadius: 6, overflow: "hidden" }}>
                 <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, #1a2a4a, #2a3a5a, #4a5a3a, #6a5a2a, #8a4a1a, #aa3a0a, #F7931A)", opacity: 0.15 }} />
-                <div style={{ position: "absolute", top: 4, left: 0, right: 0, textAlign: "center", fontSize: 8, color: "rgba(255,255,255,.15)", fontFamily: "monospace" }}>SUMMIT</div>
-                <div style={{ position: "absolute", bottom: 4, left: 0, right: 0, textAlign: "center", fontSize: 8, color: "rgba(255,255,255,.15)", fontFamily: "monospace" }}>FLOOR 1</div>
+                <div style={{ position: "absolute", top: 4, left: 0, right: 0, textAlign: "center", fontSize: 8, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>SUMMIT</div>
+                <div style={{ position: "absolute", bottom: 4, left: 0, right: 0, textAlign: "center", fontSize: 8, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>FLOOR 1</div>
                 {(() => {
                   const logSats = result.sats > 0 ? Math.log10(result.sats) : 0;
                   const maxLog = Math.log10(2100000000000000);
@@ -1339,8 +1366,8 @@ function FindFloorScreen({ onBack }) {
             {/* Verified Address (wallet mode only) */}
             {result.address && (
               <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 8, padding: "14px 16px", textAlign: "center", marginBottom: 14 }}>
-                <div style={{ fontSize: 9, color: "rgba(255,255,255,.2)", fontFamily: "monospace", letterSpacing: ".1em", marginBottom: 6 }}>VERIFIED ADDRESS</div>
-                <div style={{ fontSize: 10, color: "rgba(255,255,255,.3)", fontFamily: "monospace", wordBreak: "break-all", lineHeight: 1.6 }}>{result.address}</div>
+                <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".1em", marginBottom: 6 }}>VERIFIED ADDRESS</div>
+                <div style={{ fontSize: 10, color: "rgba(255,255,255,.6)", fontFamily: "monospace", wordBreak: "break-all", lineHeight: 1.6 }}>{result.address}</div>
               </div>
             )}
 
@@ -1348,7 +1375,7 @@ function FindFloorScreen({ onBack }) {
             <button onClick={reset} style={{
               width: "100%", padding: "12px 24px", background: "none",
               border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8,
-              color: "rgba(255,255,255,.4)", fontSize: 12, fontFamily: "monospace",
+              color: "rgba(255,255,255,.6)", fontSize: 12, fontFamily: "monospace",
               letterSpacing: ".1em", cursor: "pointer",
             }}>
               CHECK IN AGAIN
@@ -1458,25 +1485,25 @@ function HotelTodayScreen({ onBack }) {
 
       <div style={{ position: "relative", zIndex: 2 }}>
         <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 12 }}>
-          <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.5)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
-          <span style={{ fontSize: 11, color: "rgba(255,255,255,.2)", fontFamily: "monospace" }}>/ THE HOTEL TODAY</span>
+          <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.64)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
+          <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>/ THE HOTEL TODAY</span>
         </div>
 
         <div style={{ textAlign: "center", padding: "30px 24px 24px" }}>
-          <div style={{ fontSize: 48, marginBottom: 16 }}>🌐</div>
-          <h2 style={{ fontSize: "clamp(28px,5vw,42px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>The Hotel Today</h2>
-          <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", fontFamily: "'Georgia',serif", fontStyle: "italic", maxWidth: 440, margin: "0 auto" }}>Every known entity with floors in the Hotel. Ranked by holdings. Updated live.</p>
+          <div aria-hidden="true" style={{ fontSize: 48, marginBottom: 16 }}>🌐</div>
+          <h1 style={{ fontSize: "clamp(28px,5vw,42px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>The Hotel Today</h1>
+          <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic", maxWidth: 440, margin: "0 auto" }}>Every known entity with floors in the Hotel. Ranked by holdings. Updated live.</p>
         </div>
 
         {loading && (
           <div style={{ textAlign: "center", padding: "60px 24px" }}>
-            <div style={{ fontSize: 13, color: "rgba(247,147,26,.4)", fontFamily: "monospace", animation: "pulse 2s ease-in-out infinite" }}>Checking the Ledger...</div>
+            <div role="status" style={{ fontSize: 13, color: "rgba(247,147,26,.9)", fontFamily: "monospace", animation: "pulse 2s ease-in-out infinite" }}>Checking the Ledger...</div>
           </div>
         )}
 
         {err && (
           <div style={{ textAlign: "center", padding: "40px 24px" }}>
-            <p style={{ fontSize: 13, color: "rgba(255,255,255,.3)", fontFamily: "monospace" }}>The Ledger is beyond reach right now. Try again shortly.</p>
+            <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "monospace" }}>The Ledger is beyond reach right now. Try again shortly.</p>
           </div>
         )}
 
@@ -1490,11 +1517,11 @@ function HotelTodayScreen({ onBack }) {
             }}>
               <div style={{ background: "rgba(247,147,26,0.06)", border: "1px solid rgba(247,147,26,0.15)", borderRadius: 10, padding: "20px 16px", textAlign: "center" }}>
                 <div style={{ fontSize: 22, fontWeight: 800, color: ORANGE, fontFamily: "'Georgia',serif" }}>{fmt(totalClaimed)}</div>
-                <div style={{ fontSize: 9, color: "rgba(255,255,255,.3)", fontFamily: "monospace", letterSpacing: ".1em", marginTop: 6 }}>FLOORS CLAIMED</div>
+                <div style={{ fontSize: 9, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".1em", marginTop: 6 }}>FLOORS CLAIMED</div>
               </div>
               <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, padding: "20px 16px", textAlign: "center" }}>
                 <div style={{ fontSize: 22, fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif" }}>{pctClaimed}%</div>
-                <div style={{ fontSize: 9, color: "rgba(255,255,255,.3)", fontFamily: "monospace", letterSpacing: ".1em", marginTop: 6 }}>OF THE HOTEL</div>
+                <div style={{ fontSize: 9, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".1em", marginTop: 6 }}>OF THE HOTEL</div>
               </div>
             </div>
 
@@ -1513,32 +1540,32 @@ function HotelTodayScreen({ onBack }) {
                   transition: `all .4s cubic-bezier(.22,1,.36,1) ${Math.min(i * .03, 1)}s`,
                 }}>
                   {/* Rank */}
-                  <div style={{ width: 28, fontSize: 11, color: "rgba(255,255,255,.2)", fontFamily: "monospace", textAlign: "center", flexShrink: 0 }}>
+                  <div style={{ width: 28, fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace", textAlign: "center", flexShrink: 0 }}>
                     {i + 1}
                   </div>
 
                   {/* Flag */}
-                  <div style={{ fontSize: 18, width: 24, textAlign: "center", flexShrink: 0 }}>
+                  <div style={{ color: "rgba(255,255,255,.7)", fontSize: 18, width: 24, textAlign: "center", flexShrink: 0 }}>
                     {countryFlag(entity.country)}
                   </div>
 
                   {/* Name + Type */}
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: isSpecial ? "#fff" : "rgba(255,255,255,.75)", fontFamily: "'Georgia',serif", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: isSpecial ? "#fff" : "rgba(255,255,255,.8)", fontFamily: "'Georgia',serif", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {entity.name}
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3 }}>
                       <span style={typeBadge(entity.type)}>{entity.type.toUpperCase()}</span>
-                      {entity.note && <span style={{ fontSize: 9, color: "rgba(255,255,255,.2)", fontFamily: "monospace", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entity.note}</span>}
+                      {entity.note && <span style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entity.note}</span>}
                     </div>
                   </div>
 
                   {/* Holdings */}
                   <div style={{ textAlign: "right", flexShrink: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: isSpecial ? ORANGE : "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif" }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: isSpecial ? ORANGE : "rgba(255,255,255,.7)", fontFamily: "'Georgia',serif" }}>
                       {fmt(entity.total_holdings)}
                     </div>
-                    <div style={{ fontSize: 8, color: "rgba(255,255,255,.2)", fontFamily: "monospace", letterSpacing: ".06em", marginTop: 2 }}>
+                    <div style={{ fontSize: 8, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".06em", marginTop: 2 }}>
                       FLOORS
                     </div>
                   </div>
@@ -1548,7 +1575,7 @@ function HotelTodayScreen({ onBack }) {
 
             {/* Footer Notes */}
             <div style={{ marginTop: 20, padding: "16px 18px", background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: 8 }}>
-              <p style={{ fontSize: 10, color: "rgba(255,255,255,.2)", fontFamily: "monospace", lineHeight: 1.8, margin: 0 }}>
+              <p style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", lineHeight: 1.8, margin: 0 }}>
                 Public company data updates live via CoinGecko. Government, ETF, private company, and individual holdings are updated periodically.
                 Nakamoto Floors represent the estimated coins held in Satoshi's original wallets — untouched since the beginning. Numbers marked as estimated are based on the best publicly available data.
               </p>
@@ -1598,12 +1625,12 @@ function TowerFire({ width }) {
         g.addColorStop(0, col); g.addColorStop(1, "rgba(247,147,26,0)");
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x * w, p.y * h, p.r * 3, 0, Math.PI * 2); ctx.fill();
       }
-      anim.current = requestAnimationFrame(draw);
+      if (!holdStill()) anim.current = requestAnimationFrame(draw);
     };
     draw();
     return () => cancelAnimationFrame(anim.current);
   }, [width]);
-  return <canvas ref={ref} style={{ width: width || 110, height: 180, display: "block" }} />;
+  return <canvas ref={ref} aria-hidden="true" style={{ width: width || 110, height: 180, display: "block" }} />;
 }
 
 function TowerScreen({ onBack }) {
@@ -1712,19 +1739,19 @@ function TowerScreen({ onBack }) {
       <Noise o={0.03} />
       <div style={{ position: "relative", zIndex: 2 }}>
         <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 12 }}>
-          <button onClick={onBack} style={{ background: "rgba(0,0,0,.6)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.5)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
-          <span style={{ fontSize: 11, color: "rgba(255,255,255,.2)", fontFamily: "monospace" }}>/ THE HOTEL</span>
+          <button onClick={onBack} style={{ background: "rgba(0,0,0,.6)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.64)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
+          <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>/ THE HOTEL</span>
         </div>
 
         <div style={{ textAlign: "center", padding: "20px 24px 24px" }}>
-          <h2 style={{ fontSize: "clamp(28px,5vw,42px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>The Hotel</h2>
-          <p style={{ fontSize: 13, color: "rgba(255,255,255,.35)", fontFamily: "'Georgia',serif", fontStyle: "italic", maxWidth: 400, margin: "0 auto" }}>Twenty-one million floors. See who left the lights on.</p>
-          <p style={{ fontSize: 9, color: "rgba(255,255,255,.10)", fontFamily: "monospace", letterSpacing: ".06em", marginTop: 8 }}>Segments are representational and not drawn to exact proportional scale.</p>
+          <h1 style={{ fontSize: "clamp(28px,5vw,42px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>The Hotel</h1>
+          <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic", maxWidth: 400, margin: "0 auto" }}>Twenty-one million floors. See who left the lights on.</p>
+          <p style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".06em", marginTop: 8 }}>Segments are representational and not drawn to exact proportional scale.</p>
         </div>
 
         {!loaded ? (
           <div style={{ textAlign: "center", padding: "60px 24px" }}>
-            <div style={{ fontSize: 13, color: "rgba(247,147,26,.4)", fontFamily: "monospace", animation: "pulse 2s ease-in-out infinite" }}>Constructing the Hotel...</div>
+            <div role="status" style={{ fontSize: 13, color: "rgba(247,147,26,.9)", fontFamily: "monospace", animation: "pulse 2s ease-in-out infinite" }}>Constructing the Hotel...</div>
           </div>
         ) : (
           <div style={{ maxWidth: 500, margin: "0 auto", padding: "0 24px 60px" }}>
@@ -1736,15 +1763,15 @@ function TowerScreen({ onBack }) {
             }}>
               <div style={{ background: "rgba(247,147,26,0.06)", border: "1px solid rgba(247,147,26,0.12)", borderRadius: 8, padding: "14px 8px", textAlign: "center" }}>
                 <div style={{ fontSize: 16, fontWeight: 800, color: ORANGE, fontFamily: "'Georgia',serif" }}>{litPct}%</div>
-                <div style={{ fontSize: 8, color: "rgba(255,255,255,.25)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 4 }}>LIGHTS ON</div>
+                <div style={{ fontSize: 8, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 4 }}>LIGHTS ON</div>
               </div>
               <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 8, padding: "14px 8px", textAlign: "center" }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: "rgba(255,255,255,.25)", fontFamily: "'Georgia',serif" }}>{darkPct}%</div>
-                <div style={{ fontSize: 8, color: "rgba(255,255,255,.25)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 4 }}>LIGHTS OFF</div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: "rgba(255,255,255,.55)", fontFamily: "'Georgia',serif" }}>{darkPct}%</div>
+                <div style={{ fontSize: 8, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 4 }}>LIGHTS OFF</div>
               </div>
               <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 8, padding: "14px 8px", textAlign: "center" }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: "rgba(255,255,255,.15)", fontFamily: "'Georgia',serif" }}>{pct(UNBUILT).toFixed(1)}%</div>
-                <div style={{ fontSize: 8, color: "rgba(255,255,255,.25)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 4 }}>UNBUILT</div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: "rgba(255,255,255,.55)", fontFamily: "'Georgia',serif" }}>{pct(UNBUILT).toFixed(1)}%</div>
+                <div style={{ fontSize: 8, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 4 }}>UNBUILT</div>
               </div>
             </div>
 
@@ -1786,7 +1813,7 @@ function TowerScreen({ onBack }) {
                       <WindowGrid height={h} lit={seg.lit} noWindows={seg.noWindows} />
                       {isUnbuilt && h >= 16 && (
                         <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                          <span style={{ fontSize: 7, color: "rgba(255,255,255,.1)", fontFamily: "monospace", letterSpacing: ".15em" }}>UNBUILT</span>
+                          <span style={{ fontSize: 7, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".15em" }}>UNBUILT</span>
                         </div>
                       )}
                     </div>
@@ -1804,14 +1831,14 @@ function TowerScreen({ onBack }) {
               background: "rgba(255,255,255,0.015)", border: "1px solid rgba(255,255,255,0.04)", borderRadius: 8,
               opacity: v ? 1 : 0, transition: "opacity .8s ease .6s",
             }}>
-              <p style={{ fontSize: 10, color: "rgba(255,255,255,.2)", fontFamily: "monospace", margin: 0, lineHeight: 1.7 }}>
+              <p style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", margin: 0, lineHeight: 1.7 }}>
                 Dark windows & blacked-out floors = ~{fmt(LOST_EST)} lost coins scattered throughout
               </p>
             </div>
 
             {/* Breakdown */}
             <div style={{ marginTop: 28 }}>
-              <div style={{ fontSize: 9, color: "rgba(255,255,255,.25)", fontFamily: "monospace", letterSpacing: ".12em", marginBottom: 14, textAlign: "center" }}>BREAKDOWN</div>
+              <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".12em", marginBottom: 14, textAlign: "center" }}>BREAKDOWN</div>
               {segments.filter(s => s.amount > 0).map((seg, i) => {
                 const barWidth = Math.max(pct(seg.amount), 0.3);
                 return (
@@ -1829,13 +1856,13 @@ function TowerScreen({ onBack }) {
                         }} />
                         <span style={{
                           fontSize: 11, fontWeight: 600, fontFamily: "'Georgia',serif",
-                          color: seg.lit ? "#fff" : "rgba(255,255,255,.2)",
+                          color: seg.lit ? "#fff" : "rgba(255,255,255,.55)",
                         }}>{seg.label}</span>
                         {seg.lit && <span style={{ fontSize: 8, opacity: 0.4 }}>💡</span>}
                       </div>
                       <span style={{
                         fontSize: 11, fontFamily: "monospace", fontWeight: 700,
-                        color: seg.lit ? (seg.color || ORANGE) : "rgba(255,255,255,.12)",
+                        color: seg.lit ? (seg.color || ORANGE) : "rgba(255,255,255,.55)",
                       }}>{fmt(seg.amount)}</span>
                     </div>
                     <div style={{ height: 4, background: "rgba(255,255,255,0.03)", borderRadius: 2, overflow: "hidden", marginBottom: 2 }}>
@@ -1846,7 +1873,7 @@ function TowerScreen({ onBack }) {
                         boxShadow: seg.lit ? `0 0 6px ${(seg.color || ORANGE)}33` : "none",
                       }} />
                     </div>
-                    {seg.desc && <div style={{ fontSize: 9, color: "rgba(255,255,255,.13)", fontFamily: "monospace" }}>{seg.desc}</div>}
+                    {seg.desc && <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>{seg.desc}</div>}
                   </div>
                 );
               })}
@@ -1859,13 +1886,13 @@ function TowerScreen({ onBack }) {
               borderRadius: "0 8px 8px 0",
               opacity: v ? 1 : 0, transition: "opacity 1s ease 1s",
             }}>
-              <p style={{ fontSize: 13, color: "rgba(255,255,255,.4)", fontFamily: "'Georgia',serif", lineHeight: 1.8, margin: 0, fontStyle: "italic" }}>
+              <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", lineHeight: 1.8, margin: 0, fontStyle: "italic" }}>
                 Look at the Hotel. Most of the lights are on. Millions of {"\u20bf"}elievers checked in quietly — no announcements, no press releases, no SEC filings. They just hold their keys and keep the lights burning. The dark windows and blacked-out floors belong to the lost — coins that will never move again. At the very top, the Nakamoto Floors sit sealed and silent. At the bottom, the foundation is still being poured. The Hotel won't be finished until 2140.
               </p>
             </div>
 
             <div style={{ textAlign: "center", marginTop: 20, opacity: v ? 1 : 0, transition: "opacity 1s ease 1.2s" }}>
-              <p style={{ fontSize: 10, color: "rgba(255,255,255,.12)", fontFamily: "monospace", letterSpacing: ".08em" }}>PUBLIC COMPANY DATA LIVE VIA COINGECKO · OTHER DATA UPDATED PERIODICALLY</p>
+              <p style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".08em" }}>PUBLIC COMPANY DATA LIVE VIA COINGECKO · OTHER DATA UPDATED PERIODICALLY</p>
             </div>
           </div>
         )}
@@ -1882,8 +1909,18 @@ export default function App() {
   // Past the splash. The splash is for the front door: a reader sent to a tale or a floor is already inside.
   const [inside, setInside] = useState(page.path !== "/");
 
+  // When the screen changes, the keyboard and a screen reader start at the top of the new one, not where the old one
+  // left them. Nothing moves on the first screen of a visit.
+  const main = useRef(null);
+  const shown = useRef(null);
+  useEffect(() => {
+    const now = `${inside} ${page.path} ${screen}`;
+    if (shown.current && shown.current !== now) main.current?.focus({ preventScroll: true });
+    shown.current = now;
+  }, [inside, page.path, screen]);
+
   // The splash is the whole screen, on its own.
-  if (!inside) return <Splash onEnter={() => setInside(true)} />;
+  if (!inside) return <main><Splash onEnter={() => setInside(true)} /></main>;
 
   const toHub = () => up("/");
   let view = <Hub onSelect={(id) => (id === "tales" || id === "floors" ? go(`/${id}`) : go("/", id))} />;
@@ -1900,7 +1937,7 @@ export default function App() {
   // Every other screen ends with the michaelcaffrey.ai footer (mcShell.js, the same in every app; footerLook)
   return (
     <>
-      {view}
+      <main ref={main} tabIndex={-1} style={{ outline: "none" }}>{view}</main>
       <mc-footer app="21mhotel" style={footerLook} />
     </>
   );
