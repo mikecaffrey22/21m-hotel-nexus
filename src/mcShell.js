@@ -13,6 +13,7 @@
 //     Feedback opens the Feedback form (mcReport.js), for telling us about a problem or an idea. Whatever is put
 //     inside it (a disclaimer, say) shows above them. An element with slot="links" goes in the row of links (for two,
 //     put <span slot="links">·</span> between them: it's drawn like the row's other dots).
+//     In the apps with accounts, it also asks people to agree when the Terms of Use change (termsNotice in mcAccount.js).
 //   <mc-loading label="Loading your trips"></mc-loading>
 //     The same loading sign in every app: three dots and what's loading, said to screen readers too. With `quiet`
 //     only screen readers hear the words; with `block` it's centred, with room around it.
@@ -40,7 +41,7 @@
 // anything to tap), --mc-focus-width, --mc-focus-offset and --mc-focus-color (the keyboard focus ring), --mc-text-xs to
 // --mc-text-3xl (one type scale), and the two colours, --mc-orange and --mc-black.
 
-import { HUB_URL, accountPageUrl, legalLinks } from "./mcAccount.js";
+import { HUB_URL, accountPageUrl, legalLinks, termsNotice, agreeToTerms, termsLater } from "./mcAccount.js";
 import { openFeedback } from "./mcReport.js";
 
 // The apps, in the order of the cards on michaelcaffrey.ai. Each icon is the one on michaelcaffrey.ai.
@@ -138,6 +139,12 @@ const WORDS = {
     account: "Account",
     legal: "michaelcaffrey.ai",
     loading: "Loading…",
+    termsTitle: "Our Terms of Use have changed",
+    termsWhat: "The main changes: how Plus renews, limits on what we’re responsible for, and disputes, which go to a New Jersey court with no class actions and no jury. After you agree, you have 30 days to opt out of those last two.",
+    termsRead: "Read them",
+    termsLater: "Not now",
+    termsAgree: "I agree",
+    termsFailed: "That didn’t save. Reload the page and try again.",
   },
   es: {
     appsName: "Más apps de michaelcaffrey.ai",
@@ -148,6 +155,12 @@ const WORDS = {
     account: "Cuenta",
     legal: "michaelcaffrey.ai",
     loading: "Cargando…",
+    termsTitle: "Nuestros Términos de uso cambiaron",
+    termsWhat: "Los cambios principales: cómo se renueva Plus, los límites de lo que nos corresponde, y las disputas, que van a un tribunal de Nueva Jersey sin demandas colectivas y sin jurado. Después de aceptar, tienes 30 días para excluirte de esas dos últimas.",
+    termsRead: "Léelos",
+    termsLater: "Ahora no",
+    termsAgree: "Acepto",
+    termsFailed: "No se guardó. Recarga la página e inténtalo de nuevo.",
   },
 };
 
@@ -344,6 +357,70 @@ const EMPTY_CSS = `
   .action { margin-top: 0.5em; }
 `;
 
+// ── "Our Terms of Use have changed" ──
+// A card near the bottom of the window, over the app but not stopping it, that asks people whose account is older than
+// the terms to agree. "Not now" puts it off for a week. It waits while a full-screen scene or a pop-up is up. Three apps
+// only look at whether someone's signed in and send nothing about them anywhere (the Privacy Policy says so): not there.
+
+const ONLY_LOOK = ["dollardecay", "21mhotel", "domvs"];
+const NOTICE_CSS = `
+  :host { all: initial; }
+  section {
+    position: fixed; z-index: 2147483000; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+    width: min(34rem, calc(100vw - 24px)); max-height: calc(100dvh - 108px); overflow: auto; padding: 14px 16px 10px; border-radius: 14px;
+    box-sizing: border-box; background: #1d1d1f; color: #f2f2f2; border: 1px solid #6b6b70; box-shadow: 0 10px 36px rgba(0, 0, 0, 0.4);
+    font: 400 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  h2 { margin: 0 0 4px; font-size: 16px; font-weight: 650; }
+  p { margin: 0 0 8px; }
+  .error { color: #ff9b8f; font-weight: 600; }
+  .error:empty { display: none; }
+  div { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; align-items: center; }
+  a, button {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; font: inherit;
+    font-weight: 600; color: #f2f2f2; background: none; border: 0; cursor: pointer;
+  }
+  .agree { background: #f7931a; color: #000; padding: 0 18px; }
+  a:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: -2px; }
+  .agree:focus-visible { outline-offset: 2px; }
+`;
+let asking = false;
+
+// (michaelcaffrey.ai's own account page has no <mc-footer>, so it calls this itself.)
+export function askAboutTerms(lang, tries = 0) {
+  if (asking && tries === 0) return;
+  asking = termsNotice();
+  if (!asking) return;
+  if (document.querySelector("[data-mc-scene], dialog[open], [role=dialog], [aria-modal=true], [data-mc-feedback], [data-mc-plus], [data-mc-age]")) {
+    if (tries < 120) setTimeout(() => askAboutTerms(lang, tries + 1), 5000);
+    else asking = false;
+    return;
+  }
+  const words = WORDS[lang];
+  const host = el("div", { "data-mc-terms": "" });
+  const done = () => { host.remove(); asking = false; };
+  const error = el("p", { class: "error", role: "alert" });
+  const later = el("button", { type: "button", text: words.termsLater });
+  const agree = el("button", { type: "button", class: "agree", text: words.termsAgree });
+  later.addEventListener("click", () => { termsLater(); done(); });
+  agree.addEventListener("click", async () => {
+    agree.disabled = true;
+    error.textContent = "";
+    if (await agreeToTerms()) return done();
+    agree.disabled = false;
+    error.textContent = words.termsFailed;
+  });
+  host.attachShadow({ mode: "open" }).append(
+    el("style", { text: NOTICE_CSS }),
+    el("section", { "aria-labelledby": "title", lang },
+      el("h2", { id: "title", text: words.termsTitle }),
+      el("p", { text: words.termsWhat }),
+      error,
+      el("div", {}, el("a", { href: legalLinks(lang).terms, target: "_blank", rel: "noopener", text: words.termsRead }), later, agree)),
+  );
+  document.body.append(host);
+}
+
 // ── The tags ──
 
 const Base = inBrowser ? HTMLElement : class {};
@@ -444,6 +521,7 @@ class McFooter extends ShellPart {
     );
     showNote();
     showMore();
+    if (!ONLY_LOOK.includes(here)) setTimeout(() => this.isConnected && askAboutTerms(langOf(this)), 4000); // (once it's settled)
   }
 }
 
