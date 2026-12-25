@@ -310,7 +310,7 @@ function Hub({ onSelect }) {
             <div aria-hidden="true" style={{ fontSize: 28, marginBottom: 10 }}>{item.icon}</div>
             <div style={{ fontSize: 12, fontWeight: 700, color: "#fff", fontFamily: "'Georgia',serif", letterSpacing: ".08em", marginBottom: 4 }}>{item.label}</div>
             <div style={{ fontSize: 10, color: "rgba(255,255,255,.6)", fontFamily: "monospace" }}>{item.desc}</div>
-            <div style={{ marginTop: 10, display: "inline-block", padding: "3px 10px", background: "rgba(247,147,26,0.15)", borderRadius: 20, fontSize: 10, color: ORANGE, fontFamily: "monospace", fontWeight: 600 }}>{item.count}</div>
+            <div style={{ marginTop: 10, display: "inline-block", padding: "3px 10px", background: "#2E1F0C", borderRadius: 20, fontSize: 10, color: ORANGE, fontFamily: "monospace", fontWeight: 600 }}>{item.count}</div>
           </button>
         ))}
       </div>
@@ -338,7 +338,7 @@ function Hub({ onSelect }) {
               <div aria-hidden="true" style={{ fontSize: 28, marginBottom: 10, opacity: locked ? 0.65 : 1 }}>{m.icon}</div>
               <div style={{ fontSize: 13, fontWeight: 700, color: locked ? "rgba(255,255,255,.7)" : "#fff", fontFamily: "'Georgia',serif", letterSpacing: ".1em", marginBottom: 4 }}>{m.label}</div>
               <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace" }}>{m.desc}</div>
-              {m.count > 0 && <div style={{ marginTop: 10, display: "inline-block", padding: "3px 10px", background: "rgba(247,147,26,0.15)", borderRadius: 20, fontSize: 10, color: ORANGE, fontFamily: "monospace", fontWeight: 600 }}>{m.count} {m.count === 1 ? "TITLE" : "TITLES"}</div>}
+              {m.count > 0 && <div style={{ marginTop: 10, display: "inline-block", padding: "3px 10px", background: "#2E1F0C", borderRadius: 20, fontSize: 10, color: ORANGE, fontFamily: "monospace", fontWeight: 600 }}>{m.count} {m.count === 1 ? "TITLE" : "TITLES"}</div>}
             </Tile>
           );
         })}
@@ -1470,7 +1470,7 @@ function HotelTodayScreen({ onBack }) {
     const colors = {
       "Government": { bg: "rgba(100,180,255,0.12)", border: "rgba(100,180,255,0.25)", text: "#6ab4ff" },
       "Individual": { bg: "rgba(180,130,255,0.12)", border: "rgba(180,130,255,0.25)", text: "#b482ff" },
-      "Monument": { bg: "rgba(120,120,120,0.12)", border: "rgba(120,120,120,0.25)", text: "#888" },
+      "Monument": { bg: "rgba(120,120,120,0.12)", border: "rgba(120,120,120,0.25)", text: "#A3A3A3" },
       "Public Company": { bg: "rgba(247,147,26,0.08)", border: "rgba(247,147,26,0.15)", text: ORANGE },
       "ETF": { bg: "rgba(80,200,120,0.12)", border: "rgba(80,200,120,0.25)", text: "#50c878" },
       "Private Company": { bg: "rgba(255,180,100,0.12)", border: "rgba(255,180,100,0.25)", text: "#ffb464" },
