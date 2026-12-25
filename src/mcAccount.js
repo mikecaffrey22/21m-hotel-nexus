@@ -316,36 +316,43 @@ export async function agreeToTerms() {
 // ShelfLife). Who has it, and this month's AI allowance, live in the database (supabase/ai-plan.sql in the hub); each
 // app's AI server checks them (api/_lib/aiGate.js). The prices here are only words: they must match the prices in
 // Stripe (the MC_PLUS_PRICE_MONTHLY / _YEARLY secrets).
-export const PLUS = { name: "michaelcaffrey.ai Plus", monthly: "$5.99", yearly: "$49", allowance: "$3" }; // (allowance: mc_ai_plans in ai-plan.sql)
+// open: false while Plus isn't on sale. Every app then says "Coming soon" where Get Plus goes, with no price, and
+// startPlusCheckout doesn't start. To sell it, make it true here and copy this file to every app ("Selling Plus" in the
+// hub's SHARED-SHELL.md).
+export const PLUS = { open: false, name: "michaelcaffrey.ai Plus", monthly: "$5.99", yearly: "$49", allowance: "$3" }; // (allowance: mc_ai_plans in ai-plan.sql)
 const PLUS_WORDS = {
   en: {
     title: "The AI is part of Plus",
-    body: `${PLUS.name} turns on the AI in TripForge, Little Steps and ShelfLife, up to ${PLUS.allowance} of AI use a month (roughly 100 short questions; planning a whole trip uses more). It also lets you keep one of the nine regional cellar styles in CellarLife. It’s ${PLUS.monthly} a month or ${PLUS.yearly} a year, and renews automatically until you cancel. Cancel anytime.`,
+    body: !PLUS.open ? `${PLUS.name} will turn on the AI in TripForge, Little Steps and ShelfLife. It will also let you keep one of the nine regional cellar styles in CellarLife.`
+      : `${PLUS.name} turns on the AI in TripForge, Little Steps and ShelfLife, up to ${PLUS.allowance} of AI use a month (roughly 100 short questions; planning a whole trip uses more). It also lets you keep one of the nine regional cellar styles in CellarLife. It’s ${PLUS.monthly} a month or ${PLUS.yearly} a year, and renews automatically until you cancel. Cancel anytime.`,
+    soon: "Coming soon",
     get: `Get Plus · ${PLUS.monthly} a month`,
     getYearly: `Or ${PLUS.yearly} a year`,
     manage: "Manage Plus",
     have: "You have Plus.",
     used: (percent) => `You’ve used ${percent}% of this month’s AI. It starts again on the 1st.`,
     ends: "Plus ends at the end of this billing period.",
-    account: "Create an account or sign in to get Plus.",
+    account: PLUS.open ? "Create an account or sign in to get Plus." : "The AI is part of Plus, which is coming soon. If you already have Plus, sign in.",
     allowance: "You’ve used this month’s AI allowance. It starts again on the 1st.",
     welcome: "Welcome to Plus. The AI is on. To cancel anytime, open your account page and choose Manage Plus.",
-    notReady: "Plus isn’t open yet. Check back soon.",
+    notReady: "Plus is coming soon.",
     failed: "Couldn’t open checkout. Try again in a moment.",
   },
   es: {
     title: "La IA es parte de Plus",
-    body: `${PLUS.name} activa la IA en TripForge, Little Steps y ShelfLife, hasta ${PLUS.allowance} de uso de IA al mes (unas 100 preguntas cortas; planear un viaje completo usa más). También te permite conservar uno de los nueve estilos regionales de cava en CellarLife. Cuesta ${PLUS.monthly} al mes o ${PLUS.yearly} al año, y se renueva automáticamente hasta que lo canceles. Cancela cuando quieras.`,
+    body: !PLUS.open ? `${PLUS.name} activará la IA en TripForge, Little Steps y ShelfLife. También te permitirá conservar uno de los nueve estilos regionales de cava en CellarLife.`
+      : `${PLUS.name} activa la IA en TripForge, Little Steps y ShelfLife, hasta ${PLUS.allowance} de uso de IA al mes (unas 100 preguntas cortas; planear un viaje completo usa más). También te permite conservar uno de los nueve estilos regionales de cava en CellarLife. Cuesta ${PLUS.monthly} al mes o ${PLUS.yearly} al año, y se renueva automáticamente hasta que lo canceles. Cancela cuando quieras.`,
+    soon: "Próximamente",
     get: `Obtén Plus · ${PLUS.monthly} al mes`,
     getYearly: `O ${PLUS.yearly} al año`,
     manage: "Administrar Plus",
     have: "Tienes Plus.",
     used: (percent) => `Has usado el ${percent}% de la IA de este mes. Vuelve a empezar el día 1.`,
     ends: "Plus termina al final de este periodo de facturación.",
-    account: "Crea una cuenta o inicia sesión para obtener Plus.",
+    account: PLUS.open ? "Crea una cuenta o inicia sesión para obtener Plus." : "La IA es parte de Plus, que estará disponible próximamente. Si ya tienes Plus, inicia sesión.",
     allowance: "Ya usaste la IA incluida este mes. Vuelve a empezar el día 1.",
     welcome: "Bienvenido a Plus. La IA está activada. Para cancelar cuando quieras, abre la página de tu cuenta y elige Administrar Plus.",
-    notReady: "Plus todavía no está disponible. Vuelve pronto.",
+    notReady: "Plus estará disponible próximamente.",
     failed: "No se pudo abrir el pago. Inténtalo de nuevo en un momento.",
   },
 };
@@ -527,8 +534,8 @@ const sayTooYoung = (lang) => popUp(lang, (form, close) => {
 });
 
 // Get Plus: the agreement above, then Stripe's page. Returns { error } as goToStripe does, or { cancelled: true } if they
-// closed a pop-up (nothing to say: they know). `lang`: "en" or "es" (otherwise the page's).
-export async function startPlusCheckout(supabase, { interval = "month", returnPath = herePath(), lang = inBrowser ? document.documentElement.lang : "en" } = {}) {
+// closed a pop-up (nothing to say: they know). `lang`: "en" or "es" (otherwise the page's). `open`: whether it's on sale.
+export async function startPlusCheckout(supabase, { open = PLUS.open, interval = "month", returnPath = herePath(), lang = inBrowser ? document.documentElement.lang : "en" } = {}) {
   const speak = String(lang).toLowerCase().startsWith("es") ? "es" : "en";
   // Closed: back to the button they pressed (once it's on again: the apps turn it off while this is going on)
   const from = inBrowser ? document.activeElement : null;
@@ -543,6 +550,7 @@ export async function startPlusCheckout(supabase, { interval = "month", returnPa
   if (!status.signed_in) return { error: "sign_in" };
   if (status.guest) return { error: "account" };
   if (status.active) return { error: "has_plus" };
+  if (!open) return { error: "not_ready" };
   if (adult.data === false) { await sayTooYoung(speak); return closed(); } // (if it couldn't be asked, mc-checkout does)
   if (!(await agreeToRenewal(interval, speak))) return closed();
   return goToStripe(supabase, "mc-checkout", { interval, returnPath, lang: speak, agreed: AGREEMENT.version });
