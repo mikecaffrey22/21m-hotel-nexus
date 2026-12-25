@@ -15,6 +15,9 @@ const SHARE_PICTURE = {
   alt: "The 21M Hotel: short tales from a hotel of 21,000,000 floors. A tower with lit windows, sealed in a block of ice, with a flame at the top.",
 };
 
+// On the list of floors, and on each floor's own page
+export const FICTION_NOTE = "The 21M Hotel is set in 2140, when all 21 million floors have been built. Everything here is fantasy, prediction, and hope for the future.";
+
 export const talePath = (tale) => `/tales/${tale.id}`;
 export const floorPath = (floor) => `/floors/${floor.id}`;
 

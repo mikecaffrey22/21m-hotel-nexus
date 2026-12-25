@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { accountPageUrl, HUB_URL, sharedAccountEmail } from "./mcAccount.js";
 import { useAddress } from "./address.js";
-import { floorPath, talePath } from "./pages.js";
+import { FICTION_NOTE, floorPath, talePath } from "./pages.js";
 import { FLOORS_DATA } from "./floors.js";
 import { TALES_DATA } from "./tales.js";
 
@@ -620,7 +620,7 @@ function BookDetail({ book, onBack }) {
 
 // On the list of floors, and on each floor's own page: someone sent straight to a floor hasn't seen the list.
 function FictionNote({ color = "rgba(255,255,255,.55)" }) {
-  return <p style={{ fontSize: 10, color, fontFamily: "monospace", marginTop: 10, textAlign: "center", lineHeight: 1.6, maxWidth: 420, marginLeft: "auto", marginRight: "auto" }}>The 21M Hotel is set in 2140, when all 21 million floors have been built. Everything here is fantasy, prediction, and hope for the future.</p>;
+  return <p style={{ fontSize: 10, color, fontFamily: "monospace", marginTop: 10, textAlign: "center", lineHeight: 1.6, maxWidth: 420, marginLeft: "auto", marginRight: "auto" }}>{FICTION_NOTE}</p>;
 }
 
 function FloorsList({ onBack, go }) {

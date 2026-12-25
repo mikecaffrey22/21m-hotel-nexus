@@ -1,11 +1,13 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { withWords } from './mcWords.js'
+import { pageWords } from './pageWords.js'
 import { HOME, PAGES, SITE, headTags, pageAt } from './src/pages.js'
 
 const HEAD = '<!-- page head -->'
 
 // Every page (src/pages.js) has its own address. The host serves files, so the build writes one HTML file per page:
-// the same app, with that page's own <head>. Also a 404 page, which is the app too and opens the nearest page, and a
+// the same app, with that page's own <head> and its words (pageWords.js). Also a 404 page, which is the app too and opens the nearest page, and a
 // site map for search engines (the front door has no links for them to follow).
 function pageFiles() {
   return {
@@ -27,7 +29,9 @@ function pageFiles() {
         return home.replace(headTags(HOME), () => head)
       }
       for (const page of PAGES) {
-        if (page !== HOME) write(`${page.path.slice(1)}/index.html`, withHead(headTags(page)))
+        const html = withWords(withHead(headTags(page)), '21mhotel', pageWords(page))
+        if (page === HOME) bundle['index.html'].source = html
+        else write(`${page.path.slice(1)}/index.html`, html)
       }
       write('404.html', withHead(`<title>${HOME.title}</title>\n    <meta name="robots" content="noindex" />`))
       write('sitemap.xml', [
