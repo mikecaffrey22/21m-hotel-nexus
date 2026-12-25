@@ -18,6 +18,9 @@
 // so the report is linked to the account and a reply can go to its email. The Privacy Policy says all of this
 // ("Feedback"): change it there too if what's sent changes.
 //
+// If someone in this browser gave an age under 13 while making an account in the last day (mcAge.js), the form doesn't
+// offer a reply, so it takes no email address from them (COPPA).
+//
 // From this computer (an http:// address, such as localhost or lvh.me) a report is a test: it's saved, but not emailed.
 
 import { legalLinks, readStoredSession } from "./mcAccount.js";
@@ -141,6 +144,20 @@ function signInOf() {
   }
 }
 
+// Whether this browser's age question was answered with under 13 in the last day, in any app. mcAge.js leaves a time
+// under this name, in a cookie and in storage. It's read here because the apps without accounts have no mcAge.js.
+const AGE_BLOCK = "mc-age-block";
+function ageBlocked() {
+  let until = 0;
+  try {
+    until = Number(window.localStorage.getItem(AGE_BLOCK)) || 0;
+  } catch {
+    // storage is off: the cookie still says
+  }
+  const cookie = document.cookie.split(";").find((part) => part.trim().startsWith(`${AGE_BLOCK}=`));
+  return Math.max(until, Number(cookie?.split("=")[1]) || 0) > Date.now();
+}
+
 const langOf = (lang) =>
   String(lang || document.documentElement.getAttribute("lang") || "en").toLowerCase().startsWith("es") ? "es" : "en";
 
@@ -223,6 +240,7 @@ export function openFeedback({ app, name, lang } = {}) {
   const words = WORDS[langOf(lang)];
   const appName = name || "michaelcaffrey.ai";
   const signIn = signInOf();
+  const noReply = ageBlocked(); // no reply offered, so no email asked for
 
   const host = el("div", { "data-mc-feedback": "" });
   const root = host.attachShadow({ mode: "open" });
@@ -284,8 +302,8 @@ export function openFeedback({ app, name, lang } = {}) {
     el("p", { class: "intro", text: words.intro(appName) }),
     kinds,
     el("div", { class: "stack" }, messageLabel, hint, message),
-    el("label", { class: "check" }, wantsReply, el("span", { text: signIn?.email ? words.replyAt(signIn.email) : words.reply })),
-    emailBox,
+    !noReply && el("label", { class: "check" }, wantsReply, el("span", { text: signIn?.email ? words.replyAt(signIn.email) : words.reply })),
+    !noReply && emailBox,
     el("div", { class: "trap", "aria-hidden": "true" }, trap),
     error,
     el(
