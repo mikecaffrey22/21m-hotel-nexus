@@ -665,7 +665,7 @@ function GlossaryScreen({ onBack }) {
 // An outside service that is busy can answer with an error that is JSON too, so look at the status before the numbers.
 async function getJson(url) {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url} answered ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`${url} answered ${res.status}`), { status: res.status });
   return res.json();
 }
 
@@ -933,8 +933,8 @@ function FindFloorScreen({ onBack }) {
     try {
       const data = await getJson(`https://mempool.space/api/address/${address}`);
       show((data.chain_stats?.funded_txo_sum || 0) - (data.chain_stats?.spent_txo_sum || 0), address);
-    } catch {
-      setErr("Could not find that address. Make sure it's a valid public Bitcoin address.");
+    } catch (e) {
+      setErr(e.status === 400 || e.status === 404 ? "Could not find that address. Make sure it's a valid public Bitcoin address." : "Couldn't reach the ledger just now. Try again.");
     }
     setLoading(false);
   };
