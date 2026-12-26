@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
 import { HUB_URL } from "./mcAccount.js";
 import { inLang, useAddress } from "./address.js";
-import { FICTION_NOTE, floorPath, talePath } from "./pages.js";
+import { FICTION_NOTE, floorPath, LEDGER_NOTE, REAL_NUMBERS_NOTE, talePath } from "./pages.js";
 import { FLOORS_DATA } from "./floors.js";
 import { TALES_DATA } from "./tales.js";
 
@@ -670,6 +670,9 @@ function usePublicCompanies() {
   return { companies, err, retry };
 }
 
+// Under the numbers on every screen that shows a real price or what someone really holds
+const RealNumbers = ({ style }) => <p style={{ ...NOTE, fontSize: 14, color: BODY, textAlign: "center", textWrap: "balance", ...style }}>{REAL_NUMBERS_NOTE}</p>;
+
 /* ─── The Fire (Live Bitcoin Data) ─── */
 
 function calcSupply(height) {
@@ -800,9 +803,13 @@ function FireScreen({ onBack }) {
             <FireNumber label="THE FIRE'S HASHRATE">{fmt(data.ehash)} EH/s</FireNumber>
             <FireNumber label="UNTIL THE NEXT HALVING">{fmt(Math.floor(data.hoursToHalving / 24))} DAYS <span style={{ fontSize: 16, fontWeight: 400, color: QUIET }}>{Math.floor(data.hoursToHalving % 24)} hours</span></FireNumber>
           </div>
-          <p role="status" style={{ ...NOTE, textAlign: "center", marginTop: 24 }}>
-            {err ? "Couldn't update just now. These are the last numbers from mempool.space." : "Numbers from mempool.space, updated every 30 seconds."}
-          </p>
+          {/* Dims the fire behind the small print */}
+          <div style={{ marginTop: 12, padding: "12px 16px", background: "rgba(5,2,0,.75)", borderRadius: 8 }}>
+            <RealNumbers />
+            <p role="status" style={{ ...NOTE, textAlign: "center", marginTop: 8 }}>
+              {err ? "Couldn't update just now. These are the last numbers from mempool.space." : "Numbers from mempool.space, updated every 30 seconds."}
+            </p>
+          </div>
         </>
       )}
     </Screen>
@@ -946,17 +953,18 @@ function FindFloorScreen({ onBack }) {
             onChange={(e) => { setInput(e.target.value.replace(/[^0-9,]/g, "")); setErr(""); }}
             style={{ ...INPUT, minHeight: 60, border: "1px solid rgba(247,147,26,.6)", fontSize: 20, fontFamily: SERIF, fontWeight: 700, textAlign: "center" }} />
         ) : (
-          <input key="wallet" type="text" autoComplete="off" spellCheck={false} aria-label="Your public Bitcoin address" placeholder="Paste your public address..." value={input}
+          <input key="wallet" type="text" autoComplete="off" spellCheck={false} aria-label="Your public Bitcoin address" aria-describedby="ledger-note" placeholder="Paste your public address..." value={input}
             onChange={(e) => { setInput(e.target.value); setErr(""); }}
             style={{ ...INPUT, minHeight: 60, border: "1px solid rgba(247,147,26,.6)" }} />
         )}
+        {mode === "wallet" && <p id="ledger-note" style={{ ...NOTE, color: BODY, textAlign: "center", textWrap: "balance", marginTop: 12 }}>{LEDGER_NOTE}</p>}
         {err && <p role="alert" style={{ ...NOTE, fontSize: 14, color: "#ffb0b0", textAlign: "center", marginTop: 12 }}>{err}</p>}
         <button type="submit" disabled={loading} className="opens" style={{ ...FILLED, width: "100%", minHeight: 48, marginTop: 12, opacity: loading ? 0.6 : 1, cursor: loading ? "wait" : "pointer" }}>
           {mode === "sats" ? "CHECK IN" : loading ? "CHECKING THE LEDGER..." : "CHECK THE LEDGER"}
         </button>
       </form>
       <p style={{ ...NOTE, textAlign: "center", marginTop: 12 }}>
-        {mode === "sats" ? "1 BTC = 100,000,000 sats" : "Your public address only. Your keys stay yours. The Ledger never asks for permission — it only tells the truth."}
+        {mode === "sats" ? "1 BTC = 100,000,000 sats" : "The Ledger never asks for permission — it only tells the truth."}
       </p>
 
       {result && <YourFloor ref={resultRef} {...result} onAgain={() => reset()} />}
@@ -1016,6 +1024,8 @@ const YourFloor = forwardRef(function YourFloor({ sats, address, tier, onAgain }
           <Stat label="YOUR ZONE" value={tier.zone} color={tier.color} />
         </div>
       )}
+
+      <RealNumbers style={{ padding: "8px 0" }} />
 
       <div style={{ ...CARD, padding: 20, textAlign: "center" }}>
         <div style={LABEL}>YOUR POSITION</div>

@@ -18,6 +18,12 @@ const SHARE_PICTURE = {
 // On the list of floors, and on each floor's own page
 export const FICTION_NOTE = "The 21M Hotel is set in 2140, when all 21 million floors have been built. Everything here is fantasy, prediction, and hope for the future.";
 
+// Under the numbers on every screen that shows a real price or what someone really holds
+export const REAL_NUMBERS_NOTE = "Real bitcoin numbers, told as fiction. Not investment advice.";
+
+// Under the box for an address on Find Your Floor
+export const LEDGER_NOTE = "We look up your address on mempool.space. Your keys stay yours.";
+
 export const talePath = (tale) => `/tales/${tale.id}`;
 export const floorPath = (floor) => `/floors/${floor.id}`;
 
