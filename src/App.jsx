@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
-import { accountPageUrl, HUB_URL, sharedAccountEmail } from "./mcAccount.js";
+import { HUB_URL } from "./mcAccount.js";
 import { inLang, useAddress } from "./address.js";
 import { FICTION_NOTE, floorPath, talePath } from "./pages.js";
 import { FLOORS_DATA } from "./floors.js";
@@ -201,29 +201,6 @@ function Noise({ o = 0.04 }) {
 
 /* ─── michaelcaffrey.ai: the same in every app ─── */
 
-// The michaelcaffrey.ai account: one sign-in for every app on michaelcaffrey.ai. The Hotel doesn't need it. This only
-// shows whether you're signed in, and opens the account page, which brings you back here. (The same button is in
-// DollarDecay and DOMVS.)
-function AccountChip() {
-  const [email, setEmail] = useState(sharedAccountEmail);
-  useEffect(() => {
-    // Signed in or out in another app: shown as soon as this one is looked at again
-    const check = () => { if (document.visibilityState !== "hidden") setEmail(sharedAccountEmail()); };
-    document.addEventListener("visibilitychange", check);
-    window.addEventListener("focus", check);
-    return () => { document.removeEventListener("visibilitychange", check); window.removeEventListener("focus", check); };
-  }, []);
-  const place = { position: "absolute", top: "max(8px, env(safe-area-inset-top, 0px))", right: 12, zIndex: 3, display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 44, minHeight: 44, textDecoration: "none" };
-  if (!email) {
-    return <a href={accountPageUrl({ mode: "signin" })} style={{ ...place, padding: "0 6px", color: ORANGE, fontSize: 12, fontFamily: "monospace", letterSpacing: "0.15em", fontWeight: 700 }}>SIGN IN</a>;
-  }
-  return (
-    <a href={accountPageUrl()} title={`Signed in as ${email}`} aria-label={`Your michaelcaffrey.ai account, signed in as ${email}`} style={place}>
-      <span aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, borderRadius: "50%", border: "1px solid rgba(247,147,26,0.5)", background: "rgba(247,147,26,0.1)", color: ORANGE, fontSize: 14, fontWeight: 700, fontFamily: "'Georgia',serif" }}>{email.charAt(0).toUpperCase()}</span>
-    </a>
-  );
-}
-
 // The michaelcaffrey.ai footer (mcShell.js) in the Hotel's colours: white and orange on the dark, in the lettering of
 // its small print. It sits over the embers and the fire, like Support, and dims them so its words can be read.
 const footerLook = {
@@ -248,11 +225,11 @@ function PageLink({ to, go, style, children }) {
 }
 
 // Every screen past the splash: the embers behind, the way back at the top of the column, and Support at the end.
-// `width` is the column's. `corner` is for the account button.
-function Screen({ back, onBack, width = 600, background = DARK, behind = <><Embers /><Glow /></>, corner, support = true, children }) {
+// `width` is the column's.
+function Screen({ back, onBack, width = 600, background = DARK, behind = <><Embers /><Glow /></>, support = true, children }) {
   return (
     <div style={{ minHeight: "100vh", background, position: "relative", overflow: "hidden", display: "flex", flexDirection: "column" }}>
-      {behind}<Noise />{corner}
+      {behind}<Noise />
       <div style={{ width: "100%", maxWidth: width, margin: "0 auto", padding: "16px 24px 48px", position: "relative", zIndex: 2 }}>
         {back && <button type="button" onClick={onBack} className="opens" style={{ ...LABEL, minHeight: 44, padding: "0 16px", background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.2)", borderRadius: 8, cursor: "pointer" }}>← {back}</button>}
         <div className="arrive">{children}</div>
@@ -364,7 +341,7 @@ function Tile({ icon, label, desc, count, soon, look, onClick }) {
 
 function Hub({ onSelect }) {
   return (
-    <Screen width={700} corner={<AccountChip />}>
+    <Screen width={700}>
       <div style={{ padding: "32px 0", textAlign: "center" }}>
         <div style={{ fontSize: 12, letterSpacing: "0.3em", color: ORANGE, opacity: 0.9, fontFamily: MONO, marginBottom: 12 }}>TRANSMEDIA UNIVERSE</div>
         <h1 style={TITLE}>THE 21M HOTEL</h1>
