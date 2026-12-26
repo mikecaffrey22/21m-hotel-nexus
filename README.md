@@ -21,9 +21,9 @@ npx vercel
 ```
 Follow the prompts. That's it. Live URL in 30 seconds.
 
-## Before you deploy
+## The donation address
 
-**Bitcoin address:** Open `src/App.jsx` and replace `YOUR_BITCOIN_ADDRESS_HERE` with your actual BTC address on line 5.
+The bitcoin address in the "Support this project" strip is `BTC_ADDRESS`, near the top of `src/App.jsx`. It is set only there.
 
 ## File structure
 
@@ -46,7 +46,7 @@ Follow the prompts. That's it. Live URL in 30 seconds.
 
 ## Addresses
 
-Every tale and every floor has its own address, from its `id`: `/tales/ten-candles`, `/floors/gutter`. Add a tale to `src/tales.js` or a floor to `src/floors.js` and it gets one. Don't change an `id` once it's live: links to it would break.
+Every tale and every floor has its own address, from its `id`: `/tales/ten-candles`, `/floors/gutter`. Add a tale to `src/tales.js` or a floor to `src/floors.js` and it gets one. Don't change an `id` once it's live: links to it would break. A tale read in another language adds the language: `/tales/running?lang=es`.
 
 The build writes an HTML file for each (`dist/tales/ten-candles/index.html`), plus `sitemap.xml`, `robots.txt` and `404.html`, so the host needs no rewrites. `npm run dev` answers at the same addresses.
 
