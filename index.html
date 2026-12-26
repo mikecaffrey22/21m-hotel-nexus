@@ -23,6 +23,15 @@
         .opens:hover:not(:disabled) { border-color: #F7931A !important; filter: brightness(1.15); }
       }
       .opens { transition: border-color .15s, filter .15s; }
+      /* The Hotel Today: the tower beside the list, and still in view as the list goes by where the window is tall enough */
+      .hotel-today { display: grid; gap: 32px; }
+      @media (min-width: 720px) { .hotel-today { grid-template-columns: 342px minmax(0, 1fr); align-items: start; } }
+      @media (min-width: 720px) and (min-height: 680px) { .hotel-today > :first-child { position: sticky; top: 8px; } }
+      .tower-part:focus-visible { z-index: 1; }
+      @media (hover: hover) {
+        .tower-part:hover { filter: brightness(1.25); }
+        .holder:hover { background: rgba(255,255,255,.05); }
+      }
       /* A screen, or an answer, as it comes in */
       .arrive { animation: arrive .3s ease-out; }
       @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }

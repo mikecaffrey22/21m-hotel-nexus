@@ -3,6 +3,7 @@ import { HUB_URL } from "./mcAccount.js";
 import { inLang, useAddress } from "./address.js";
 import { FICTION_NOTE, floorPath, LEDGER_NOTE, REAL_NUMBERS_NOTE, talePath } from "./pages.js";
 import { FLOORS_DATA } from "./floors.js";
+import { HOLDERS_NOTE, HOTEL_STORY, KNOWN_ENTITIES } from "./holders.js";
 import { TALES_DATA } from "./tales.js";
 
 const ORANGE = "#F7931A";
@@ -225,10 +226,10 @@ function PageLink({ to, go, style, children }) {
 }
 
 // Every screen past the splash: the embers behind, the way back at the top of the column, and Support at the end.
-// `width` is the column's.
+// `width` is the column's. Its overflow is "clip" because "hidden" would stop the tower from staying in view (index.html).
 function Screen({ back, onBack, width = 600, background = DARK, behind = <><Embers /><Glow /></>, support = true, children }) {
   return (
-    <div style={{ minHeight: "100vh", background, position: "relative", overflow: "hidden", display: "flex", flexDirection: "column" }}>
+    <div style={{ minHeight: "100vh", background, position: "relative", overflow: "clip", display: "flex", flexDirection: "column" }}>
       {behind}<Noise />
       <div style={{ width: "100%", maxWidth: width, margin: "0 auto", padding: "16px 24px 48px", position: "relative", zIndex: 2 }}>
         {back && <button type="button" onClick={onBack} className="opens" style={{ ...LABEL, minHeight: 44, padding: "0 16px", background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.2)", borderRadius: 8, cursor: "pointer" }}>← {back}</button>}
@@ -358,7 +359,6 @@ function Hub({ onSelect }) {
           { id: "fire", icon: "🔥", label: "THE FIRE", desc: "Live from the Chain", count: "LIVE" },
           { id: "findfloor", icon: "🗝️", label: "FIND YOUR FLOOR", desc: "Where Do You Live?", count: "CHECK IN" },
           { id: "hoteltoday", icon: "🌐", label: "THE HOTEL TODAY", desc: "Who Owns the Building?", count: "LIVE" },
-          { id: "tower", icon: "🏢", label: "THE HOTEL", desc: "See the Building", count: "VISUAL" },
         ].map(({ id, ...tile }) => <Tile key={id} {...tile} look={WARM} onClick={() => onSelect(id)} />)}
       </div>
 
@@ -1055,98 +1055,10 @@ const YourFloor = forwardRef(function YourFloor({ sats, address, tier, onAgain }
 
 /* ─── The Hotel Today ─── */
 
-const KNOWN_ENTITIES = [
-  // Monument
-  { name: "Nakamoto Floors", country: "∅", total_holdings: 1100000, type: "Monument", note: "Sealed. Empty. As designed. The scarcity itself." },
-  // ETFs
-  { name: "BlackRock iShares (IBIT)", country: "🇺🇸", total_holdings: 568000, type: "ETF", note: "Largest Bitcoin ETF in the world" },
-  { name: "Fidelity (FBTC)", country: "🇺🇸", total_holdings: 201815, type: "ETF", note: "Fidelity Wise Origin Bitcoin Fund" },
-  { name: "Grayscale (GBTC)", country: "🇺🇸", total_holdings: 167683, type: "ETF", note: "First major Bitcoin trust, converted to spot ETF" },
-  { name: "ARK 21Shares (ARKB)", country: "🇺🇸", total_holdings: 48978, type: "ETF", note: "ARK Invest and 21Shares spot Bitcoin ETF" },
-  { name: "Bitwise (BITB)", country: "🇺🇸", total_holdings: 40230, type: "ETF", note: "Bitwise Bitcoin ETF" },
-  // Governments
-  { name: "United States", country: "🇺🇸", total_holdings: 207000, type: "Government", note: "Strategic Bitcoin Reserve + seized assets" },
-  { name: "China", country: "🇨🇳", total_holdings: 194000, type: "Government", note: "Seized assets — banned crypto but kept the coins" },
-  { name: "United Kingdom", country: "🇬🇧", total_holdings: 61000, type: "Government", note: "Seized from money laundering operations" },
-  { name: "Ukraine", country: "🇺🇦", total_holdings: 46351, type: "Government", note: "Donated by the world during the war" },
-  { name: "Bhutan", country: "🇧🇹", total_holdings: 10635, type: "Government", note: "Mined with hydroelectric power from the Himalayas" },
-  { name: "El Salvador", country: "🇸🇻", total_holdings: 6101, type: "Government", note: "First nation to adopt Bitcoin as legal tender" },
-  // Private Companies
-  { name: "Block.one", country: "🇭🇰", total_holdings: 140000, type: "Private Company", note: "Creators of EOS, one of the largest private holders" },
-  { name: "Tether", country: "🇻🇬", total_holdings: 96124, type: "Private Company", note: "Stablecoin giant backs reserves with Bitcoin" },
-  { name: "SpaceX", country: "🇺🇸", total_holdings: 8285, type: "Private Company", note: "Private space launch company holds Bitcoin" },
-  { name: "Cardone Capital", country: "🇺🇸", total_holdings: 2000, type: "Private Company", note: "Estimated — hybrid real estate + BTC funds" },
-];
-
 const TYPE_COLORS = { Monument: "#A3A3A3", ETF: "#50c878", Government: "#6ab4ff", "Private Company": "#ffb464", "Public Company": ORANGE };
 
 // CoinGecko gives a country as two letters, and each one has a flag: US is 🇺🇸. Anything longer has none.
 const flag = (country) => (/^[A-Z]{2}$/.test(country) ? String.fromCodePoint(...[...country].map((letter) => letter.charCodeAt(0) + 127397)) : country.length > 4 ? "" : country);
-
-const FIRST_SHOWN = 25;
-
-function HotelTodayScreen({ onBack }) {
-  const { companies, err, retry } = usePublicCompanies();
-  const [all, setAll] = useState(false);
-  const firstNew = useRef(null);
-
-  // The button that was pressed is gone, so the keyboard goes on from the first name it brought
-  useEffect(() => { if (all) firstNew.current?.focus({ preventScroll: true }); }, [all]);
-
-  // Without the public companies, the ones we know by heart still show
-  const holders = !companies && !err ? null : [
-    ...KNOWN_ENTITIES,
-    ...(companies || []).map((c) => ({ name: c.name, country: c.country || "", total_holdings: c.total_holdings || 0, type: "Public Company" })),
-  ].sort((a, b) => b.total_holdings - a.total_holdings);
-  const totalClaimed = holders?.reduce((sum, c) => sum + c.total_holdings, 0);
-
-  return (
-    <Screen back="NEXUS" onBack={onBack}>
-      <Heading icon="🌐" title="The Hotel Today" line="Every known entity with floors in the Hotel. Ranked by holdings. Updated live." />
-
-      {!holders && <Loading label="Checking the Ledger" />}
-      {err && <OutOfReach retry={retry}>The Ledger is beyond reach right now.</OutOfReach>}
-
-      {holders && (
-        <>
-          {/* Only when everyone is counted */}
-          {companies && (
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 24 }}>
-              <Stat label="FLOORS CLAIMED" value={totalClaimed.toLocaleString()} />
-              <Stat label="OF THE HOTEL" value={`${((totalClaimed / 21000000) * 100).toFixed(1)}%`} color="#fff" />
-            </div>
-          )}
-
-          <div style={{ ...LABEL, textAlign: "right", paddingBottom: 8 }}>FLOORS</div>
-          <ol style={{ listStyle: "none" }}>
-            {(all ? holders : holders.slice(0, FIRST_SHOWN)).map((entity, i) => (
-              <li key={entity.name + i} ref={i === FIRST_SHOWN ? firstNew : null} tabIndex={i === FIRST_SHOWN ? -1 : undefined} style={{ display: "flex", alignItems: "baseline", gap: 12, padding: "12px 0", borderTop: "1px solid rgba(255,255,255,.08)" }}>
-                <span style={{ ...NOTE, width: 24, textAlign: "right", flexShrink: 0 }}>{i + 1}</span>
-                <span style={{ fontSize: 16, color: BODY, width: 24, textAlign: "center", flexShrink: 0 }}>{flag(entity.country)}</span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ ...NAME, fontSize: 16 }}>{entity.name}</div>
-                  <div style={{ ...LABEL, color: TYPE_COLORS[entity.type] }}>{entity.type.toUpperCase()}</div>
-                  {entity.note && <div style={NOTE}>{entity.note}</div>}
-                </div>
-                <span style={{ ...NAME, fontSize: 16, color: ORANGE, flexShrink: 0 }}>{entity.total_holdings.toLocaleString()}</span>
-              </li>
-            ))}
-          </ol>
-          {!all && holders.length > FIRST_SHOWN && (
-            <button type="button" onClick={() => setAll(true)} className="opens" style={{ ...OUTLINED, width: "100%", marginTop: 12 }}>SHOW ALL {holders.length}</button>
-          )}
-
-          <p style={{ ...NOTE, marginTop: 32 }}>
-            Public company data updates live via CoinGecko. Government, ETF, private company, and individual holdings are updated periodically.
-            Nakamoto Floors represent the estimated coins held in Satoshi's original wallets — untouched since the beginning. Numbers marked as estimated are based on the best publicly available data.
-          </p>
-        </>
-      )}
-    </Screen>
-  );
-}
-
-/* ─── The Tower (Visual Map) ─── */
 
 function TowerFire({ width }) {
   const ref = useRef(null);
@@ -1191,14 +1103,16 @@ function TowerFire({ width }) {
 }
 
 const TOTAL = 21000000;
-const NAKAMOTO = 1100000;
 const LOST_EST = 3700000;
 const TOWER_WIDTH = 110;
-const TOWER_HEIGHT = 640;
 const TOWER_COLS = 9;
 
-// The windows of one part of the tower. A window is dark, and now and then a whole floor, for the coins that are lost.
-function Windows({ height, lit, dark }) {
+// The tower stands whole in the window beside the list. On a phone, where the list comes after it, it's as short as it can be.
+const towerHeight = () => (window.innerWidth < 720 ? 440 : Math.min(Math.max(window.innerHeight - 220, 440), 640));
+
+// The windows of one part of the tower. A window is dark, and now and then a whole floor, for the coins that are lost:
+// `showLost` is when those are the ones to look at.
+function Windows({ height, lit, dark, showLost }) {
   const rows = useMemo(() => {
     let lastDark = -3;
     return Array.from({ length: Math.min(Math.max(Math.floor(height / 7), 1), 55) }, (_, r) => {
@@ -1214,8 +1128,8 @@ function Windows({ height, lit, dark }) {
         <div key={r} style={{ display: "flex", justifyContent: "space-evenly" }}>
           {row.map((warmth, c) => (
             <div key={c} style={{
-              width: 7, height: 4, borderRadius: 0.5,
-              background: warmth ? `rgba(247,${Math.floor(110 + warmth * 90)},${Math.floor(warmth * 50)},${0.35 + warmth * 0.5})` : "rgba(255,255,255,.015)",
+              width: 7, height: 4, borderRadius: 0.5, opacity: showLost && warmth ? 0.25 : 1,
+              background: warmth ? `rgba(247,${Math.floor(110 + warmth * 90)},${Math.floor(warmth * 50)},${0.35 + warmth * 0.5})` : showLost && lit ? "rgba(190,210,255,.6)" : "rgba(255,255,255,.015)",
               boxShadow: warmth ? `0 0 ${2 + warmth * 3}px rgba(247,147,26,${0.1 + warmth * 0.25})` : "none",
             }} />
           ))}
@@ -1225,94 +1139,162 @@ function Windows({ height, lit, dark }) {
   );
 }
 
-function TowerScreen({ onBack }) {
+const CHOOSABLE = { background: "none", border: "none", cursor: "pointer", textAlign: "left", textDecoration: "underline", textDecorationColor: "rgba(255,255,255,.35)", textDecorationThickness: 1, textUnderlineOffset: 4 };
+
+// One part of the tower, with its name and floors beside it. All of it is one button.
+function TowerPart({ part, height, dark, chosen, onChoose }) {
+  const { type, label, amount, about, why, color = "#A3A3A3" } = part;
+  const on = chosen === type;
+  const lost = type === "Lost";
+  return (
+    <li style={{ display: "flex" }}>
+      {lost && <span style={{ ...NOTE, width: TOWER_WIDTH, flexShrink: 0, paddingTop: 8, textAlign: "center" }}>Not drawn to scale.</span>}
+      <button type="button" aria-pressed={on} aria-label={`${label}, ${about ? "about " : ""}${amount.toLocaleString()} floors${why ? `. ${why}` : ""}`} onClick={() => onChoose(type)} className="tower-part" style={{ ...CHOOSABLE, position: "relative", display: "flex", flex: 1, minHeight: height, padding: 0, textDecoration: "none" }}>
+        {!lost && (
+          <span aria-hidden="true" style={{
+            position: "relative", width: TOWER_WIDTH, flexShrink: 0, overflow: "hidden", opacity: chosen && !on && chosen !== "Lost" ? 0.35 : 1, filter: on ? "brightness(1.35)" : "none", transition: "opacity .2s, filter .2s",
+            background: type === "Unbuilt" ? "repeating-linear-gradient(45deg, #050505, #050505 3px, #0c0c0c 3px, #0c0c0c 6px)" : part.lit ? "rgba(10,8,5,.97)" : "rgba(4,4,4,.99)",
+            boxShadow: on ? `inset 0 0 0 1px ${color}` : "inset 0 -1px rgba(255,255,255,.02)",
+          }}>
+            {type !== "Unbuilt" && <Windows height={height} lit={part.lit} dark={dark} showLost={chosen === "Lost"} />}
+          </span>
+        )}
+        <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "center", padding: "4px 8px 4px 16px", borderTop: "1px solid rgba(255,255,255,.08)", background: on ? `${color}26` : undefined }}>
+          <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+            <span style={{ ...NAME, ...CHOOSABLE, fontSize: 14, whiteSpace: why ? undefined : "nowrap" }}>{label}</span>
+            <span style={{ ...NAME, fontSize: 14, color: part.color || BODY }}>{about && "~"}{amount.toLocaleString()}</span>
+          </span>
+          {why && <span style={{ ...NOTE, marginTop: 4 }}>{why}</span>}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+const FIRST_SHOWN = 25;
+
+function HotelTodayScreen({ onBack }) {
   const { companies, err, retry } = usePublicCompanies();
+  const [all, setAll] = useState(false);
+  const [height] = useState(towerHeight);
+  // The kind of holder that is lit, in the tower and in the list
+  const [chosen, setChosen] = useState(null);
+  const choose = (type) => setChosen((now) => (now === type ? null : type));
+  const firstNew = useRef(null);
 
-  const held = (type) => KNOWN_ENTITIES.filter((e) => e.type === type).reduce((sum, e) => sum + e.total_holdings, 0);
+  // The button that was pressed is gone, so the keyboard goes on from the first name it brought
+  useEffect(() => { if (all) firstNew.current?.focus({ preventScroll: true }); }, [all]);
+
+  // Without the public companies, the ones we know by heart still show
+  const holders = [
+    ...KNOWN_ENTITIES,
+    ...(companies || []).map((c) => ({ name: c.name, country: c.country || "", total_holdings: c.total_holdings || 0, type: "Public Company" })),
+  ].sort((a, b) => b.total_holdings - a.total_holdings);
+  const sum = (list) => list.reduce((total, holder) => total + holder.total_holdings, 0);
+  const held = (type) => sum(holders.filter((holder) => holder.type === type));
+  const claimed = sum(holders);
+
+  const sealed = held("Monument");
   const unbuilt = unbuiltFloors();
-  const governments = held("Government");
-  const etfs = held("ETF");
-  const privateCos = held("Private Company");
-  const publicCos = (companies || []).reduce((sum, c) => sum + (c.total_holdings || 0), 0);
-  const lights = TOTAL - unbuilt - NAKAMOTO - LOST_EST;
+  const lights = TOTAL - unbuilt - sealed - LOST_EST;
   // Whoever is left
-  const believers = Math.max(lights - governments - etfs - privateCos - publicCos, 0);
+  const believers = Math.max(lights - (claimed - sealed), 0);
 
-  // From the top of the tower to the bottom
+  // From the top of the tower to the bottom. `type` is the kind in the list, if it's there.
   const parts = [
-    { label: "Nakamoto Floors", amount: NAKAMOTO, desc: "Sealed. Untouched since the beginning." },
-    companies
-      ? { label: "\u20bfelievers", amount: believers, color: ORANGE, desc: "Individuals, HODLers, and millions of quiet wallets. Lights on." }
-      : { label: "\u20bfelievers and Public Companies", amount: believers, color: ORANGE, desc: "Counted together: the public companies can't be loaded right now." },
-    { label: "ETFs", amount: etfs, color: TYPE_COLORS.ETF, desc: "BlackRock, Fidelity, Grayscale, ARK, Bitwise" },
-    { label: "Governments", amount: governments, color: TYPE_COLORS.Government, desc: "US, China, UK, Ukraine, Bhutan, El Salvador" },
-    { label: "Public Companies", amount: publicCos, color: ORANGE, desc: "Strategy, MARA, Metaplanet, Tesla & more" },
-    { label: "Private Companies", amount: privateCos, color: TYPE_COLORS["Private Company"], desc: "Block.one, Tether, SpaceX, Cardone" },
-    { label: "Unbuilt", amount: unbuilt },
+    { type: "Monument", label: "Nakamoto Floors", amount: sealed, desc: "Sealed. Untouched since the beginning." },
+    {
+      type: "Believer", label: "\u20bfelievers", amount: believers, lit: true, color: ORANGE, desc: "Individuals, HODLers, and millions of quiet wallets. Lights on.",
+      ...(!companies && { label: "\u20bfelievers and Public Companies", why: "Counted together: the public companies can't be loaded right now." }),
+    },
+    { type: "ETF", label: "ETFs", amount: held("ETF"), lit: true, color: TYPE_COLORS.ETF, desc: "BlackRock, Fidelity, Grayscale, ARK, Bitwise" },
+    { type: "Government", label: "Governments", amount: held("Government"), lit: true, color: TYPE_COLORS.Government, desc: "US, China, UK, Ukraine, Bhutan, El Salvador" },
+    { type: "Public Company", label: "Public Companies", amount: held("Public Company"), lit: true, color: TYPE_COLORS["Public Company"], desc: "Strategy, MARA, Metaplanet, Tesla & more" },
+    { type: "Private Company", label: "Private Companies", amount: held("Private Company"), lit: true, color: TYPE_COLORS["Private Company"], desc: "Block.one, Tether, SpaceX, Cardone" },
+    { type: "Unbuilt", label: "Unbuilt", amount: unbuilt, desc: "The foundation is still being poured. The Hotel won't be finished until 2140." },
   ].filter((part) => part.amount > 0);
+  const lost = { type: "Lost", label: "Lost floors", amount: LOST_EST, about: true, desc: "Dark windows and blacked-out floors: lost coins scattered throughout" };
+  const chosenPart = [...parts, lost].find((part) => part.type === chosen);
 
-  // Not to scale: the smallest parts are drawn tall enough to see
-  const tall = parts.map((part) => Math.max((part.amount / TOTAL) * TOWER_HEIGHT, 32));
-  const scale = TOWER_HEIGHT / tall.reduce((a, b) => a + b, 0);
+  // Not to scale: the smallest parts are drawn tall enough to see and to press
+  const tall = parts.map((part) => Math.max((part.amount / TOTAL) * height, 32));
+  const scale = height / tall.reduce((a, b) => a + b, 0);
+  const dark = LOST_EST / (TOTAL - unbuilt - sealed);
 
-  const pct = (n) => (n / TOTAL) * 100;
+  const pct = (n) => `${((n / TOTAL) * 100).toFixed(1)}%`;
 
   return (
-    <Screen back="NEXUS" onBack={onBack} width={800} background="#030303" behind={null}>
-      <Heading title="The Hotel" line="Twenty-one million floors. See who left the lights on." />
+    <Screen back="NEXUS" onBack={onBack} width={960} background="#030303" behind={null}>
+      <Heading title="The Hotel Today" line="Twenty-one million floors. See who left the lights on." />
 
-      {!companies && !err ? <Loading label="Constructing the Hotel" /> : (
+      {!companies && !err ? <Loading label="Checking the Ledger" /> : (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12, marginBottom: 32 }}>
-            <Stat label="LIGHTS ON" value={`${pct(lights).toFixed(1)}%`} />
-            <Stat label="LIGHTS OFF" value={`${pct(LOST_EST + NAKAMOTO).toFixed(1)}%`} color={BODY} />
-            <Stat label="UNBUILT" value={`${pct(unbuilt).toFixed(1)}%`} color={BODY} />
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
+            <Stat label="LIGHTS ON" value={pct(lights)} />
+            <Stat label="LIGHTS OFF" value={pct(LOST_EST + sealed)} color={BODY} />
+            <Stat label="UNBUILT" value={pct(unbuilt)} color={BODY} />
           </div>
+          <RealNumbers style={{ margin: "16px 0 32px" }} />
 
           {err && <OutOfReach retry={retry}>The Ledger is beyond reach right now.</OutOfReach>}
 
-          {/* The tower beside what's in it, or above it on a phone */}
-          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 32 }}>
-            <div style={{ flex: "1 1 200px", display: "flex", flexDirection: "column", alignItems: "center" }}>
+          {/* The tower beside the list, or above it on a phone (index.html) */}
+          <div className="hotel-today">
+            <div>
               <div style={{ width: TOWER_WIDTH, height: 70, position: "relative", zIndex: 1 }}>
                 <div style={{ position: "absolute", bottom: 0, left: 0 }}><TowerFire width={TOWER_WIDTH} /></div>
               </div>
-              <div style={{ width: TOWER_WIDTH, height: TOWER_HEIGHT, borderRadius: "3px 3px 0 0", overflow: "hidden", border: "1px solid rgba(255,255,255,.08)", boxShadow: "0 0 80px rgba(247,147,26,.05), 0 4px 30px rgba(0,0,0,.5)" }}>
-                {parts.map((part, i) => (
-                  <div key={part.label} style={{
-                    height: tall[i] * scale, position: "relative", overflow: "hidden", borderBottom: "1px solid rgba(255,255,255,.02)",
-                    background: part.label === "Unbuilt" ? "repeating-linear-gradient(45deg, #050505, #050505 3px, #080808 3px, #080808 6px)" : part.color ? "rgba(10,8,5,.97)" : "rgba(4,4,4,.99)",
-                  }}>
-                    {part.label === "Unbuilt"
-                      ? <div style={{ ...LABEL, height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>UNBUILT</div>
-                      : <Windows height={tall[i] * scale} lit={Boolean(part.color)} dark={LOST_EST / (TOTAL - unbuilt - NAKAMOTO)} />}
-                  </div>
-                ))}
+              <div style={{ position: "relative" }}>
+                <div aria-hidden="true" style={{ position: "absolute", top: -1, left: -1, width: TOWER_WIDTH + 2, height: height + 4, borderRadius: "3px 3px 2px 2px", border: "1px solid rgba(255,255,255,.08)", borderBottom: "3px solid rgba(255,255,255,.08)", boxShadow: "0 0 80px rgba(247,147,26,.05), 0 4px 30px rgba(0,0,0,.5)", pointerEvents: "none" }} />
+                <ul aria-label="The tower, from the top down" style={{ listStyle: "none" }}>
+                  {parts.map((part, i) => <TowerPart key={part.type} part={part} height={tall[i] * scale} dark={dark} chosen={chosen} onChoose={choose} />)}
+                  <TowerPart part={lost} height={44} chosen={chosen} onChoose={choose} />
+                </ul>
               </div>
-              <div style={{ width: TOWER_WIDTH, height: 3, background: "rgba(255,255,255,.06)", borderRadius: "0 0 2px 2px" }} />
-              <p style={{ ...NOTE, marginTop: 12 }}>Not drawn to scale.</p>
+              {/* Room for the longest, so nothing moves */}
+              <div role="status" style={{ ...NOTE, minHeight: 58, marginTop: 12 }}>
+                {chosenPart ? <><div style={{ color: chosenPart.color || "#fff" }}>{chosenPart.label}</div>{chosenPart.desc}</> : "Choose a part to see who lives there."}
+              </div>
             </div>
 
-            <ul style={{ flex: "1 1 440px", minWidth: 0, listStyle: "none" }}>
-              {[...parts, { label: "Lost floors", amount: LOST_EST, about: true, desc: "Dark windows and blacked-out floors: lost coins scattered throughout" }].map(({ label, amount, color, about, desc }) => (
-                <li key={label} style={{ padding: "12px 0", borderTop: "1px solid rgba(255,255,255,.08)" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-                    <span style={{ ...NAME, fontSize: 16 }}>{label}</span>
-                    <span style={{ ...NAME, fontSize: 16, color: color || BODY }}>{about && "~"}{amount.toLocaleString()}</span>
-                  </div>
-                  <div aria-hidden="true" style={{ height: 4, background: "rgba(255,255,255,.05)", borderRadius: 2, margin: "8px 0" }}>
-                    <div style={{ height: "100%", width: `${Math.max(pct(amount), 0.5)}%`, background: color || "rgba(255,255,255,.3)", borderRadius: 2 }} />
-                  </div>
-                  {desc && <div style={NOTE}>{desc}</div>}
-                </li>
-              ))}
-            </ul>
+            <div>
+              <div style={{ ...LABEL, display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16, padding: "0 8px 8px" }}>
+                {/* Only when everyone is counted */}
+                <span style={{ textWrap: "balance" }}>{companies && `${claimed.toLocaleString()} CLAIMED, ${pct(claimed)} OF THE HOTEL`}</span>
+                <span>FLOORS</span>
+              </div>
+              <ol aria-label="Who owns the floors" style={{ listStyle: "none" }}>
+                {(all ? holders : holders.slice(0, FIRST_SHOWN)).map((entity, i) => {
+                  const color = TYPE_COLORS[entity.type];
+                  const on = chosen === entity.type;
+                  // A tap anywhere on the row is a press of its button, unless it was to select the words
+                  const onClick = (e) => { if (!e.detail || !window.getSelection().toString()) choose(entity.type); };
+                  return (
+                    <li key={entity.name + i} ref={i === FIRST_SHOWN ? firstNew : null} tabIndex={i === FIRST_SHOWN ? -1 : undefined} onClick={onClick} className="holder" style={{ display: "flex", alignItems: "baseline", gap: 12, padding: "12px 8px", borderTop: "1px solid rgba(255,255,255,.08)", cursor: "pointer", background: on ? `${color}26` : undefined }}>
+                      <span style={{ ...NOTE, width: 24, textAlign: "right", flexShrink: 0 }}>{i + 1}</span>
+                      <span style={{ fontSize: 16, color: BODY, width: 24, textAlign: "center", flexShrink: 0 }}>{flag(entity.country)}</span>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ ...NAME, fontSize: 16 }}>{entity.name}</div>
+                        <button type="button" aria-pressed={on} style={{ ...LABEL, ...CHOOSABLE, minWidth: 28, padding: "3px 0", color, textDecorationColor: `${color}80` }}>{entity.type.toUpperCase()}</button>
+                        {entity.note && <div style={NOTE}>{entity.note}</div>}
+                      </div>
+                      <span style={{ ...NAME, fontSize: 16, color: ORANGE, flexShrink: 0 }}>{entity.total_holdings.toLocaleString()}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+              {!all && holders.length > FIRST_SHOWN && (
+                <button type="button" onClick={() => setAll(true)} className="opens" style={{ ...OUTLINED, width: "100%", marginTop: 12 }}>SHOW ALL {holders.length}</button>
+              )}
+            </div>
           </div>
 
           <p style={{ ...STORY, fontStyle: "italic", marginTop: 32, padding: 20, background: "rgba(0,0,0,.4)", borderLeft: "2px solid rgba(247,147,26,.2)", borderRadius: "0 8px 8px 0" }}>
-            Look at the Hotel. Most of the lights are on. Millions of {"\u20bf"}elievers checked in quietly — no announcements, no press releases, no SEC filings. They just hold their keys and keep the lights burning. The dark windows and blacked-out floors belong to the lost — coins that will never move again. At the very top, the Nakamoto Floors sit sealed and silent. At the bottom, the foundation is still being poured. The Hotel won't be finished until 2140.
+            {HOTEL_STORY}
           </p>
-          <p style={{ ...NOTE, textAlign: "center", marginTop: 24 }}>Public company data live via CoinGecko. Other data updated periodically.</p>
+          <p style={{ ...NOTE, marginTop: 24 }}>
+            {HOLDERS_NOTE}
+          </p>
         </>
       )}
     </Screen>
@@ -1350,7 +1332,6 @@ export default function App() {
   if (screen === "fire") view = <FireScreen onBack={toHub} />;
   if (screen === "findfloor") view = <FindFloorScreen onBack={toHub} />;
   if (screen === "hoteltoday") view = <HotelTodayScreen onBack={toHub} />;
-  if (screen === "tower") view = <TowerScreen onBack={toHub} />;
 
   // Every other screen ends with the michaelcaffrey.ai footer (mcShell.js, the same in every app; footerLook)
   return (
