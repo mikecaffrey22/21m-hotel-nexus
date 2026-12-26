@@ -20,16 +20,6 @@ const BOOKS = [
   { id: "the-ascent", title: "The Ascent", genre: "Epic / Odyssey", tagline: "From the ice to the Fire. Every floor between.", description: "A man born in a dying settlement on the ice walks into the Hotel for the first time, carrying a key to Floor 19,500,000. He climbs through every civilization in the building until he reaches a warm room where the sky is blue and the sun comes through the window. Then he walks home.", chapters: 15, words: "11,500", themes: ["Vertical odyssey", "Every floor", "Freedom vs. shelter", "The full Hotel"], floor: "The Ice → Floor 19,500,000", heat: "-67°C → 34°C", bible: "v3", file: "The-Ascent.docx" },
 ];
 
-const MEDIA = [
-  { id: "tales", label: "TALES & SHORT STORIES", icon: "✍️", desc: "Stories from the Floors", count: TALES_DATA.length, active: true },
-  { id: "books", label: "BOOKS", icon: "📖", desc: "Novels & Novellas", count: 0, active: false },
-  { id: "manga", label: "MANGA", icon: "🎨", desc: "Graphic Stories", count: 0, active: false },
-  { id: "tv", label: "TV SHOWS", icon: "📺", desc: "Episodic Series", count: 0, active: false },
-  { id: "movies", label: "MOVIES", icon: "🎬", desc: "Feature Films", count: 0, active: false },
-  { id: "audio", label: "AUDIO", icon: "🎧", desc: "Podcasts & Dramas", count: 0, active: false },
-  { id: "games", label: "GAMES", icon: "🎮", desc: "Interactive Worlds", count: 0, active: false },
-];
-
 /* ─── Shared Components ─── */
 
 // The type: Georgia for titles and stories, monospace for labels, buttons and small print. The sizes are 12, 14, 16, 20
@@ -237,21 +227,21 @@ function Splash({ onEnter }) {
 
 /* ─── Hub (restructured) ─── */
 
-// `soon` is for what isn't out yet: it opens nothing
-function Tile({ icon, label, desc, count, soon, look, onClick }) {
-  const Tag = soon ? "div" : "button";
+// The first tile stands out and is as wide as the page. So is the last, which would otherwise have a gap beside it.
+const LEAD = { background: "rgba(247,147,26,.1)", border: "1px solid rgba(247,147,26,.6)", borderRadius: 8, gridColumn: "1 / -1" };
+
+function Tile({ to, go, icon, label, desc, badge, look = WARM }) {
   return (
-    <Tag {...(soon ? {} : { type: "button", onClick, className: "opens" })} style={{ ...look, padding: "24px 12px 20px", textAlign: "center", cursor: soon ? "default" : "pointer", position: "relative" }}>
-      <div aria-hidden="true" style={{ fontSize: 28, marginBottom: 8, opacity: soon ? 0.65 : 1 }}>{icon}</div>
-      <div style={{ fontSize: 14, fontWeight: 700, color: soon ? "rgba(255,255,255,.7)" : "#fff", fontFamily: SERIF, letterSpacing: ".06em", marginBottom: 4 }}>{label}</div>
+    <PageLink to={to} go={go} style={{ ...look, padding: "24px 12px 20px", textAlign: "center" }}>
+      <div aria-hidden="true" style={{ fontSize: 28, marginBottom: 8 }}>{icon}</div>
+      <div style={{ fontSize: 14, fontWeight: 700, color: "#fff", fontFamily: SERIF, letterSpacing: ".06em", marginBottom: 4 }}>{label}</div>
       <div style={{ fontSize: 12, color: QUIET, fontFamily: MONO }}>{desc}</div>
-      {count && <div style={{ marginTop: 10, display: "inline-block", padding: "3px 10px", background: "#2E1F0C", borderRadius: 20, fontSize: 12, color: ORANGE, fontFamily: MONO, fontWeight: 700 }}>{count}</div>}
-      {soon && <div style={{ position: "absolute", top: 6, right: 8, fontSize: 12, color: "rgba(247,147,26,.9)", fontFamily: MONO, fontWeight: 700 }}>SOON</div>}
-    </Tag>
+      <div style={{ marginTop: 10, display: "inline-block", padding: "3px 10px", background: "#2E1F0C", borderRadius: 20, fontSize: 12, color: ORANGE, fontFamily: MONO, fontWeight: 700 }}>{badge}</div>
+    </PageLink>
   );
 }
 
-function Hub({ onSelect }) {
+function Hub({ go }) {
   return (
     <Screen width={700}>
       <div style={{ padding: "32px 0", textAlign: "center" }}>
@@ -262,24 +252,15 @@ function Hub({ onSelect }) {
         <p style={{ ...LINE, color: BODY }}>One world. Every medium. Choose your entry point.</p>
       </div>
 
-      {/* Featured sections above media */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-        {[
-          { id: "floors", icon: "🏨", label: "THE FLOORS", desc: "Know the Building", count: `${FLOORS_DATA.length} FLOORS` },
-          { id: "glossary", icon: "📜", label: "GLOSSARY", desc: "Hotel Lexicon", count: `${GLOSSARY_DATA.length} TERMS` },
-          { id: "fire", icon: "🔥", label: "THE FIRE", desc: "Live from the Chain", count: "LIVE" },
-          { id: "find-your-floor", icon: "🗝️", label: "FIND YOUR FLOOR", desc: "Where Do You Live?", count: "CHECK IN" },
-          { id: "hotel-today", icon: "🌐", label: "THE HOTEL TODAY", desc: "Who Owns the Building?", count: "LIVE" },
-        ].map(({ id, ...tile }) => <Tile key={id} {...tile} look={WARM} onClick={() => onSelect(id)} />)}
+        <Tile to="/tales" go={go} icon="✍️" label="TALES & SHORT STORIES" desc="Stories from the Floors" badge={`${TALES_DATA.length} TITLES`} look={LEAD} />
+        <Tile to="/floors" go={go} icon="🏨" label="THE FLOORS" desc="Know the Building" badge={`${FLOORS_DATA.length} FLOORS`} />
+        <Tile to="/glossary" go={go} icon="📜" label="GLOSSARY" desc="Hotel Lexicon" badge={`${GLOSSARY_DATA.length} TERMS`} />
+        <Tile to="/fire" go={go} icon="🔥" label="THE FIRE" desc="Live from the Chain" badge="LIVE" />
+        <Tile to="/find-your-floor" go={go} icon="🗝️" label="FIND YOUR FLOOR" desc="Where Do You Live?" badge="CHECK IN" />
+        <Tile to="/hotel-today" go={go} icon="🌐" label="THE HOTEL TODAY" desc="Who Owns the Building?" badge="LIVE" look={{ ...WARM, gridColumn: "1 / -1" }} />
       </div>
-
-      <div style={{ height: 1, background: "rgba(255,255,255,.06)", margin: "24px 0" }} />
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 12 }}>
-        {MEDIA.map(({ id, active, count, ...tile }) => (
-          <Tile key={id} {...tile} count={count > 0 && `${count} ${count === 1 ? "TITLE" : "TITLES"}`} soon={!active} look={CARD} onClick={() => onSelect(id)} />
-        ))}
-      </div>
+      <p style={{ ...NOTE, textAlign: "center", marginTop: 24 }}>Coming: books, manga, TV shows, movies, audio and games.</p>
       <p style={{ ...LABEL, letterSpacing: ".15em", textAlign: "center", marginTop: 40 }}>21,000,000 FLOORS · ONE FIRE · INFINITE STORIES</p>
     </Screen>
   );
@@ -1233,7 +1214,7 @@ export default function App() {
   if (!inside) return <main><Splash onEnter={() => setInside(true)} /></main>;
 
   const toHub = () => up("/");
-  let view = <Hub onSelect={(id) => go(`/${id}`)} />;
+  let view = <Hub go={go} />;
   if (page.tale) view = <TaleDetail tale={page.tale} lang={lang} setLang={setLang} onBack={() => up("/tales")} go={go} />;
   if (page.floor) view = <FloorDetail floor={page.floor} onBack={() => up("/floors")} go={go} />;
   if (page.path === "/tales") view = <TalesScreen onBack={toHub} go={go} />;
