@@ -754,14 +754,19 @@ function BigFire({ intensity = 1 }) {
   return <canvas ref={ref} aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none" }} />;
 }
 
+function FireNumber({ first, label, children }) {
+  return (
+    <div style={{ ...WARM, background: "rgba(20,10,2,.72)", padding: "24px 16px", textAlign: "center", gridColumn: first && "1 / -1" }}>
+      <div style={{ ...TITLE, fontSize: first ? 40 : 28, color: ORANGE }}>{children}</div>
+      <div style={{ ...LABEL, marginTop: 8 }}>{label}</div>
+    </div>
+  );
+}
+
 function FireScreen({ onBack }) {
-  const [v, setV] = useState(false);
   const [data, setData] = useState(null);
   const [err, setErr] = useState(false);
   const [tries, setTries] = useState(0);
-  const [intensity, setIntensity] = useState(0.5);
-
-  useEffect(() => { setTimeout(() => setV(true), 50); }, []);
 
   useEffect(() => {
     let alive = true;
@@ -777,27 +782,12 @@ function FireScreen({ onBack }) {
         const price = positive(priceData.USD);
         if (!alive) return;
 
-        const supply = calcSupply(height);
-        const occupied = Math.floor(supply);
-        const remaining = 21000000 - occupied;
+        const occupied = Math.floor(calcSupply(height));
+        const daysBurned = Math.floor((Date.now() - Date.parse("2009-01-03T18:15:05Z")) / 86400000);
+        // Ten minutes a block
+        const hoursToHalving = (Math.ceil(height / 210000) * 210000 - height) / 6;
 
-        const ehash = hashrate / 1e18;
-        const norm = Math.min(ehash / 1000, 1);
-        setIntensity(0.3 + norm * 0.7);
-
-        const marketCap = price * occupied;
-
-        const genesis = new Date("2009-01-03T18:15:05Z");
-        const now = new Date();
-        const daysBurned = Math.floor((now - genesis) / (1000 * 60 * 60 * 24));
-
-        const nextHalvingBlock = Math.ceil(height / 210000) * 210000;
-        const blocksUntilHalving = nextHalvingBlock - height;
-        const minutesUntilHalving = blocksUntilHalving * 10;
-        const halvingDays = Math.floor(minutesUntilHalving / 60 / 24);
-        const halvingHours = Math.floor((minutesUntilHalving / 60) % 24);
-
-        setData({ occupied, remaining, ehash: ehash.toFixed(1), price, marketCap, daysBurned, halvingDays, halvingHours });
+        setData({ occupied, remaining: 21000000 - occupied, ehash: hashrate / 1e18, price, daysBurned, hoursToHalving });
         setErr(false);
       } catch {
         // The last good numbers stay up
@@ -809,105 +799,36 @@ function FireScreen({ onBack }) {
     return () => { alive = false; clearInterval(timer); };
   }, [tries]);
 
-  const fmt = (n) => n.toLocaleString();
-  const fmtUsd = (n) => "$" + n.toLocaleString(undefined, { maximumFractionDigits: 0 });
-  const fmtTril = (n) => {
-    if (n >= 1e12) return "$" + (n / 1e12).toFixed(2) + " TRILLION";
-    if (n >= 1e9) return "$" + (n / 1e9).toFixed(1) + " BILLION";
-    return fmtUsd(n);
-  };
+  // The harder the miners work, the brighter it burns
+  const intensity = data ? 0.3 + Math.min(data.ehash / 1000, 1) * 0.7 : 0.5;
 
-  const card = (content, accent, delay) => ({
-    background: accent ? "rgba(247,147,26,0.06)" : "rgba(255,255,255,0.02)",
-    border: `1px solid ${accent ? "rgba(247,147,26,0.15)" : "rgba(255,255,255,0.08)"}`,
-    borderRadius: 10, padding: "28px 24px", marginBottom: 14, textAlign: "center",
-    opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(20px)",
-    transition: `all .8s cubic-bezier(.22,1,.36,1) ${delay}s`,
-  });
+  const fmt = (n) => n.toLocaleString(undefined, { maximumFractionDigits: 0 });
+  const fmtValue = (n) => (n >= 1e12 ? `$${(n / 1e12).toFixed(2)} TRILLION` : `$${(n / 1e9).toFixed(1)} BILLION`);
 
   return (
-    <div style={{ minHeight: "100vh", background: "#050200", position: "relative", overflow: "hidden" }}>
-      <BigFire intensity={intensity} /><Noise o={0.03} />
+    <Screen back="NEXUS" onBack={onBack} width={700} background="#050200" behind={<BigFire intensity={intensity} />} support={false}>
+      <Heading icon="🔥" title="The Fire" line="Live from the Bitcoin blockchain" />
 
-      <div style={{ position: "relative", zIndex: 2 }}>
-        <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 12 }}>
-          <button onClick={onBack} style={{ background: "rgba(0,0,0,.6)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.64)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
-          <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>/ THE FIRE</span>
-        </div>
+      {!data && !err && <Loading label="Reaching the Fire" />}
+      {!data && err && <OutOfReach retry={() => { setErr(false); setTries((n) => n + 1); }}>The Fire is beyond reach right now.</OutOfReach>}
 
-        <div style={{ textAlign: "center", padding: "40px 24px 30px" }}>
-          <div aria-hidden="true" style={{ fontSize: 48, marginBottom: 16, filter: `brightness(${0.8 + intensity * 0.4})` }}>🔥</div>
-          <h1 style={{ fontSize: "clamp(28px,5vw,42px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px", textShadow: "0 0 40px rgba(247,147,26,0.3)" }}>The Fire</h1>
-          <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic" }}>Live from the Bitcoin blockchain</p>
-        </div>
-
-        {err && !data && <OutOfReach retry={() => { setErr(false); setTries((n) => n + 1); }}>The Fire is beyond reach right now.</OutOfReach>}
-
-        {data && (
-          <div style={{ maxWidth: 400, margin: "0 auto", padding: "0 24px 60px" }}>
-
-            {/* Days the Fire Has Burned */}
-            <div style={card(true, true, 0.1)}>
-              <div style={{ fontSize: "clamp(32px,6vw,48px)", fontWeight: 800, color: ORANGE, fontFamily: "'Georgia',serif", letterSpacing: "-0.02em" }}>{fmt(data.daysBurned)}</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>DAYS THE FIRE HAS BURNED</div>
-            </div>
-
-            {/* Floors Occupied */}
-            <div style={card(true, true, 0.15)}>
-              <div style={{ fontSize: "clamp(32px,6vw,48px)", fontWeight: 800, color: ORANGE, fontFamily: "'Georgia',serif", letterSpacing: "-0.02em" }}>{fmt(data.occupied)}</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>FLOORS OCCUPIED</div>
-            </div>
-
-            {/* Floors Still to Be Built */}
-            <div style={card(false, false, 0.2)}>
-              <div style={{ fontSize: "clamp(32px,6vw,48px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", letterSpacing: "-0.02em" }}>{fmt(data.remaining)}</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>FLOORS STILL TO BE BUILT</div>
-            </div>
-
-            {/* Price Per Floor */}
-            <div style={card(true, true, 0.25)}>
-              <div style={{ fontSize: "clamp(32px,6vw,48px)", fontWeight: 800, color: ORANGE, fontFamily: "'Georgia',serif", letterSpacing: "-0.02em" }}>{fmtUsd(data.price)}</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>PRICE PER FLOOR</div>
-            </div>
-
-            {/* The Hotel's Value */}
-            <div style={card(true, true, 0.3)}>
-              <div style={{ fontSize: "clamp(24px,5vw,36px)", fontWeight: 800, color: ORANGE, fontFamily: "'Georgia',serif", letterSpacing: "-0.02em" }}>{fmtTril(data.marketCap)}</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>THE HOTEL'S VALUE</div>
-            </div>
-
-            {/* The Fire's Hashrate */}
-            <div style={{
-              ...card(true, true, 0.35),
-              marginBottom: 14,
-            }}>
-              <div style={{ fontSize: "clamp(32px,6vw,48px)", fontWeight: 800, color: ORANGE, fontFamily: "'Georgia',serif", letterSpacing: "-0.02em" }}>{data.ehash} EH/s</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>THE FIRE'S HASHRATE</div>
-              <div style={{ marginTop: 14, height: 4, background: "rgba(255,255,255,0.05)", borderRadius: 2, overflow: "hidden" }}>
-                <div style={{ height: "100%", width: `${intensity * 100}%`, background: `linear-gradient(90deg, ${ORANGE}, #ff6a00)`, borderRadius: 2, transition: "width 1s ease" }} />
-              </div>
-            </div>
-
-            {/* Time Until Next Halving */}
-            <div style={card(false, false, 0.4)}>
-              <div style={{ fontSize: "clamp(28px,5vw,40px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", letterSpacing: "-0.02em" }}>{fmt(data.halvingDays)} DAYS</div>
-              <div style={{ fontSize: 13, color: "rgba(255,255,255,.55)", fontFamily: "monospace", marginTop: 4 }}>{data.halvingHours} hours</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".12em", marginTop: 8 }}>UNTIL THE NEXT HALVING</div>
-            </div>
-
-            <div style={{ textAlign: "center", marginTop: 24, opacity: v ? 1 : 0, transition: "opacity 1s ease .6s" }}>
-              <p style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".1em" }}>LIVE DATA · REFRESHES EVERY 30 SECONDS</p>
-            </div>
+      {data && (
+        <>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,280px),1fr))", gap: 12 }}>
+            <FireNumber first label="DAYS THE FIRE HAS BURNED">{fmt(data.daysBurned)}</FireNumber>
+            <FireNumber label="FLOORS OCCUPIED">{fmt(data.occupied)}</FireNumber>
+            <FireNumber label="FLOORS STILL TO BE BUILT">{fmt(data.remaining)}</FireNumber>
+            <FireNumber label="PRICE PER FLOOR">${fmt(data.price)}</FireNumber>
+            <FireNumber label="THE HOTEL'S VALUE">{fmtValue(data.price * data.occupied)}</FireNumber>
+            <FireNumber label="THE FIRE'S HASHRATE">{fmt(data.ehash)} EH/s</FireNumber>
+            <FireNumber label="UNTIL THE NEXT HALVING">{fmt(Math.floor(data.hoursToHalving / 24))} DAYS <span style={{ fontSize: 16, fontWeight: 400, color: QUIET }}>{Math.floor(data.hoursToHalving % 24)} hours</span></FireNumber>
           </div>
-        )}
-
-        {!data && !err && (
-          <div style={{ textAlign: "center", padding: "60px 24px" }}>
-            <div role="status" style={{ fontSize: 13, color: "rgba(247,147,26,.9)", fontFamily: "monospace", animation: "pulse 2s ease-in-out infinite" }}>Reaching the Fire...</div>
-          </div>
-        )}
-      </div>
-    </div>
+          <p role="status" style={{ ...NOTE, textAlign: "center", marginTop: 24 }}>
+            {err ? "Couldn't update just now. These are the last numbers from mempool.space." : "Numbers from mempool.space, updated every 30 seconds."}
+          </p>
+        </>
+      )}
+    </Screen>
   );
 }
 
