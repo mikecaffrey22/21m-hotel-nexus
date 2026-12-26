@@ -18,6 +18,14 @@
       :focus-visible { outline: 3px solid #FFC069; outline-offset: 3px; }
       ::placeholder { color: rgba(255,255,255,.6); opacity: 1; }
       .on-orange:focus-visible { outline-color: #0A0A0A; }
+      /* Whatever opens or does something: its border lights up under the mouse */
+      @media (hover: hover) {
+        .opens:hover:not(:disabled) { border-color: #F7931A !important; filter: brightness(1.15); }
+      }
+      .opens { transition: border-color .15s, filter .15s; }
+      /* A screen, or an answer, as it comes in */
+      .arrive { animation: arrive .3s ease-out; }
+      @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after { animation: none !important; transition: none !important; }
       }

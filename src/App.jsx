@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { accountPageUrl, HUB_URL, sharedAccountEmail } from "./mcAccount.js";
 import { inLang, useAddress } from "./address.js";
 import { FICTION_NOTE, floorPath, talePath } from "./pages.js";
@@ -120,6 +120,29 @@ const GLOSSARY_DATA = [
 
 /* ─── Shared Components ─── */
 
+// The type: Georgia for titles and stories, monospace for labels, buttons and small print. The sizes are 12, 14, 16, 20
+// and 28, and one for titles. Text is white, or one of the two below.
+const SERIF = "'Georgia',serif";
+const MONO = "monospace";
+const BODY = "rgba(255,255,255,.8)";
+const QUIET = "rgba(255,255,255,.64)";
+const TITLE = { fontSize: "clamp(28px,5vw,40px)", fontWeight: 700, color: "#fff", fontFamily: SERIF, lineHeight: 1.1, margin: 0 };
+const NAME = { fontSize: 20, fontWeight: 700, color: "#fff", fontFamily: SERIF, lineHeight: 1.25, margin: 0 };
+const LINE = { fontSize: 14, color: QUIET, fontFamily: SERIF, fontStyle: "italic", lineHeight: 1.6, margin: 0 };
+const STORY = { fontSize: 16, color: BODY, fontFamily: SERIF, lineHeight: 1.75, margin: 0 };
+const LABEL = { fontSize: 12, color: QUIET, fontFamily: MONO, letterSpacing: ".08em", lineHeight: 1.5 };
+const NOTE = { fontSize: 12, color: QUIET, fontFamily: MONO, lineHeight: 1.6, margin: 0 };
+
+const CARD = { background: "rgba(255,255,255,.02)", border: "1px solid rgba(255,255,255,.08)", borderRadius: 8 };
+const WARM = { background: "rgba(247,147,26,.04)", border: "1px solid rgba(247,147,26,.15)", borderRadius: 8 };
+
+// className="opens" (index.html) lights up the border of whatever opens or does something, under the mouse
+const BUTTON = { display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: 44, padding: "0 24px", borderRadius: 8, fontSize: 14, fontWeight: 700, fontFamily: MONO, letterSpacing: ".08em", textDecoration: "none", cursor: "pointer" };
+const FILLED = { ...BUTTON, background: ORANGE, border: "none", color: DARK };
+const OUTLINED = { ...BUTTON, background: "none", border: "1px solid rgba(247,147,26,.6)", color: ORANGE };
+
+const INPUT = { width: "100%", minHeight: 44, padding: "0 16px", background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.4)", borderRadius: 8, color: "#fff", fontSize: 16, fontFamily: MONO };
+
 // A floor's own colour, lightened only as far as it needs to be read on the dark (4.6 to 1). Some floors are near-black.
 function readable(hex) {
   const h = hex.length === 4 ? [...hex.slice(1)].map((c) => c + c).join("") : hex.slice(1);
@@ -176,22 +199,6 @@ function Noise({ o = 0.04 }) {
   return <div style={{ position: "fixed", inset: 0, zIndex: 1, pointerEvents: "none", opacity: o, backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`, backgroundSize: "200px" }} />;
 }
 
-function Support() {
-  const [ok, setOk] = useState(false);
-  const cp = () => { navigator.clipboard?.writeText(BTC_ADDRESS).then(() => { setOk(true); setTimeout(() => setOk(false), 2000); }); };
-  return (
-    <div style={{ padding: "20px 24px", background: "rgba(247,147,26,0.05)", borderTop: "1px solid rgba(247,147,26,0.08)", textAlign: "center", position: "relative", zIndex: 2 }}>
-      <div style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: "0.15em", marginBottom: 8 }}>SUPPORT THIS PROJECT</div>
-      <button type="button" onClick={cp} style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "8px 16px", background: "rgba(247,147,26,0.08)", border: "1px solid rgba(247,147,26,0.15)", borderRadius: 6, cursor: "pointer" }}>
-        <span style={{ fontSize: 14, color: ORANGE }}>₿</span>
-        <span style={{ fontSize: 11, color: ORANGE, fontFamily: "'SF Mono','Fira Code',monospace", opacity: 0.8, maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{BTC_ADDRESS}</span>
-        <span aria-live="polite" style={{ fontSize: 10, color: ok ? "#4ade80" : "rgba(255,255,255,.55)", fontFamily: "monospace" }}>{ok ? "✓ COPIED" : "COPY"}</span>
-      </button>
-      <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", marginTop: 8 }}>every sat supports the universe</div>
-    </div>
-  );
-}
-
 /* ─── michaelcaffrey.ai: the same in every app ─── */
 
 // The michaelcaffrey.ai account: one sign-in for every app on michaelcaffrey.ai. The Hotel doesn't need it. This only
@@ -208,7 +215,7 @@ function AccountChip() {
   }, []);
   const place = { position: "absolute", top: "max(8px, env(safe-area-inset-top, 0px))", right: 12, zIndex: 3, display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: 44, minHeight: 44, textDecoration: "none" };
   if (!email) {
-    return <a href={accountPageUrl({ mode: "signin" })} style={{ ...place, padding: "0 6px", color: ORANGE, fontSize: 11, fontFamily: "monospace", letterSpacing: "0.15em", fontWeight: 600 }}>SIGN IN</a>;
+    return <a href={accountPageUrl({ mode: "signin" })} style={{ ...place, padding: "0 6px", color: ORANGE, fontSize: 12, fontFamily: "monospace", letterSpacing: "0.15em", fontWeight: 700 }}>SIGN IN</a>;
   }
   return (
     <a href={accountPageUrl()} title={`Signed in as ${email}`} aria-label={`Your michaelcaffrey.ai account, signed in as ${email}`} style={place}>
@@ -229,17 +236,6 @@ function Glow({ h = 400, o = 0.08 }) {
   return <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: h, background: `radial-gradient(ellipse at top, rgba(247,147,26,${o}) 0%, transparent 70%)`, zIndex: 1, pointerEvents: "none" }} />;
 }
 
-function Meta({ label, value }) {
-  return <div><div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: "0.12em", marginBottom: 2 }}>{label}</div><div style={{ fontSize: 12, color: "rgba(255,255,255,.64)", fontFamily: "monospace" }}>{value}</div></div>;
-}
-
-function Stat({ label, value }) {
-  return <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 8, padding: 16 }}>
-    <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: "0.12em", marginBottom: 6 }}>{label}</div>
-    <div style={{ fontSize: 16, color: ORANGE, fontFamily: "'Georgia',serif", fontWeight: 600 }}>{value}</div>
-  </div>;
-}
-
 // A link to a page with its own address. A tap opens it here; a long press or a ctrl-click is left to the browser, so
 // the link can be copied, shared or opened in a new tab.
 function PageLink({ to, go, style, children }) {
@@ -248,7 +244,85 @@ function PageLink({ to, go, style, children }) {
     e.preventDefault();
     go(to);
   };
-  return <a href={to} onClick={onClick} style={{ display: "block", color: "inherit", textDecoration: "none", ...style }}>{children}</a>;
+  return <a href={to} onClick={onClick} className="opens" style={{ display: "block", color: "inherit", textDecoration: "none", ...style }}>{children}</a>;
+}
+
+// Every screen past the splash: the embers behind, the way back at the top of the column, and Support at the end.
+// `width` is the column's. `corner` is for the account button.
+function Screen({ back, onBack, width = 600, background = DARK, behind = <><Embers /><Glow /></>, corner, support = true, children }) {
+  return (
+    <div style={{ minHeight: "100vh", background, position: "relative", overflow: "hidden", display: "flex", flexDirection: "column" }}>
+      {behind}<Noise />{corner}
+      <div style={{ width: "100%", maxWidth: width, margin: "0 auto", padding: "16px 24px 48px", position: "relative", zIndex: 2 }}>
+        {back && <button type="button" onClick={onBack} className="opens" style={{ ...LABEL, minHeight: 44, padding: "0 16px", background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.2)", borderRadius: 8, cursor: "pointer" }}>← {back}</button>}
+        <div className="arrive">{children}</div>
+      </div>
+      {support && <Support />}
+    </div>
+  );
+}
+
+function Heading({ icon, title, line, children }) {
+  return (
+    <div style={{ textAlign: "center", padding: "16px 0 32px" }}>
+      {icon && <div aria-hidden="true" style={{ fontSize: 40, lineHeight: 1.2, marginBottom: 12 }}>{icon}</div>}
+      <h1 style={TITLE}>{title}</h1>
+      {line && <p style={{ ...LINE, maxWidth: 440, margin: "8px auto 0" }}>{line}</p>}
+      {children}
+    </div>
+  );
+}
+
+// A number and what it is
+function Stat({ label, value, color = ORANGE }) {
+  return (
+    <div style={{ ...CARD, padding: "16px 8px", textAlign: "center" }}>
+      <div style={{ ...NAME, color }}>{value}</div>
+      <div style={{ ...LABEL, marginTop: 4 }}>{label}</div>
+    </div>
+  );
+}
+
+// Holds the page's height, so the end of the page doesn't jump when the numbers arrive
+function Loading({ label }) {
+  return (
+    <div style={{ minHeight: "100vh", fontSize: 14, fontFamily: MONO, color: ORANGE }}>
+      <mc-loading block="" label={label} />
+    </div>
+  );
+}
+
+// When an outside service doesn't answer
+function OutOfReach({ retry, children }) {
+  return (
+    <div style={{ textAlign: "center", paddingBottom: 32 }}>
+      <p role="alert" style={{ ...NOTE, fontSize: 14, marginBottom: 16 }}>{children}</p>
+      <button type="button" onClick={retry} className="opens" style={OUTLINED}>TRY AGAIN</button>
+    </div>
+  );
+}
+
+function Support() {
+  const [copied, setCopied] = useState(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(BTC_ADDRESS);
+      setCopied(true);
+      setTimeout(() => setCopied(null), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <div style={{ marginTop: "auto", padding: "20px 24px", background: "rgba(247,147,26,.05)", borderTop: "1px solid rgba(247,147,26,.08)", textAlign: "center", position: "relative", zIndex: 2 }}>
+      <div style={LABEL}>SUPPORT THIS PROJECT</div>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: "4px 16px", marginTop: 4 }}>
+        <span style={{ fontSize: 12, color: ORANGE, fontFamily: MONO, overflowWrap: "anywhere" }}><span aria-hidden="true">₿ </span>{BTC_ADDRESS}</span>
+        <button type="button" onClick={copy} className="opens" style={{ ...OUTLINED, minWidth: 104, padding: "0 12px", fontSize: 12 }}><span aria-live="polite" style={{ color: copied ? "#4ade80" : ORANGE }}>{copied ? "✓ COPIED" : "COPY"}</span></button>
+      </div>
+      <p role="status" style={{ ...NOTE, marginTop: copied === false ? 8 : 0 }}>{copied === false && "Couldn't copy. Select the address instead."}</p>
+    </div>
+  );
 }
 
 /* ─── Splash (unchanged) ─── */
@@ -274,80 +348,52 @@ function Splash({ onEnter }) {
 
 /* ─── Hub (restructured) ─── */
 
-function Hub({ onSelect }) {
-  const [v, setV] = useState(false);
-  useEffect(() => { setTimeout(() => setV(true), 50); }, []);
+// `soon` is for what isn't out yet: it opens nothing
+function Tile({ icon, label, desc, count, soon, look, onClick }) {
+  const Tag = soon ? "div" : "button";
   return (
-    <div style={{ minHeight: "100vh", background: DARK, position: "relative", overflow: "hidden" }}>
-      <Embers /><Noise /><Glow />
-      <AccountChip />
-      <div style={{ padding: "48px 24px 24px", textAlign: "center", position: "relative", zIndex: 2 }}>
-        <div style={{ fontSize: 11, letterSpacing: "0.4em", color: ORANGE, opacity: 0.9, fontFamily: "monospace", marginBottom: 12 }}>TRANSMEDIA UNIVERSE</div>
-        <h1 style={{ fontSize: "clamp(28px,5vw,42px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 4px", letterSpacing: "-0.02em" }}>THE 21M HOTEL</h1>
-        <div style={{ fontSize: "clamp(14px,2.5vw,18px)", fontWeight: 600, color: ORANGE, opacity: 0.8, fontFamily: "'Georgia',serif", letterSpacing: "0.12em" }}>NEXUS</div>
-        <div style={{ width: 40, height: 1, background: ORANGE, opacity: 0.3, margin: "20px auto 0" }} />
-      </div>
-      <div style={{ textAlign: "center", padding: "16px 24px 32px", opacity: v ? 0.8 : 0, transition: "opacity 1s ease .3s", position: "relative", zIndex: 2 }}>
-        <p style={{ fontSize: 14, color: "#fff", fontFamily: "'Georgia',serif", fontStyle: "italic", lineHeight: 1.6, maxWidth: 420, margin: "0 auto" }}>One world. Every medium. Choose your entry point.</p>
+    <Tag {...(soon ? {} : { type: "button", onClick, className: "opens" })} style={{ ...look, padding: "24px 12px 20px", textAlign: "center", cursor: soon ? "default" : "pointer", position: "relative" }}>
+      <div aria-hidden="true" style={{ fontSize: 28, marginBottom: 8, opacity: soon ? 0.65 : 1 }}>{icon}</div>
+      <div style={{ fontSize: 14, fontWeight: 700, color: soon ? "rgba(255,255,255,.7)" : "#fff", fontFamily: SERIF, letterSpacing: ".06em", marginBottom: 4 }}>{label}</div>
+      <div style={{ fontSize: 12, color: QUIET, fontFamily: MONO }}>{desc}</div>
+      {count && <div style={{ marginTop: 10, display: "inline-block", padding: "3px 10px", background: "#2E1F0C", borderRadius: 20, fontSize: 12, color: ORANGE, fontFamily: MONO, fontWeight: 700 }}>{count}</div>}
+      {soon && <div style={{ position: "absolute", top: 6, right: 8, fontSize: 12, color: "rgba(247,147,26,.9)", fontFamily: MONO, fontWeight: 700 }}>SOON</div>}
+    </Tag>
+  );
+}
+
+function Hub({ onSelect }) {
+  return (
+    <Screen width={700} corner={<AccountChip />}>
+      <div style={{ padding: "32px 0", textAlign: "center" }}>
+        <div style={{ fontSize: 12, letterSpacing: "0.3em", color: ORANGE, opacity: 0.9, fontFamily: MONO, marginBottom: 12 }}>TRANSMEDIA UNIVERSE</div>
+        <h1 style={TITLE}>THE 21M HOTEL</h1>
+        <div style={{ fontSize: 16, fontWeight: 700, color: ORANGE, opacity: 0.8, fontFamily: SERIF, letterSpacing: "0.12em", marginTop: 4 }}>NEXUS</div>
+        <div style={{ width: 40, height: 1, background: ORANGE, opacity: 0.3, margin: "20px auto" }} />
+        <p style={{ ...LINE, color: BODY }}>One world. Every medium. Choose your entry point.</p>
       </div>
 
       {/* Featured sections above media */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, padding: "0 24px 12px", maxWidth: 700, margin: "0 auto", position: "relative", zIndex: 2 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
         {[
           { id: "floors", icon: "🏨", label: "THE FLOORS", desc: "Know the Building", count: `${FLOORS_DATA.length} FLOORS` },
           { id: "glossary", icon: "📜", label: "GLOSSARY", desc: "Hotel Lexicon", count: `${GLOSSARY_DATA.length} TERMS` },
           { id: "fire", icon: "🔥", label: "THE FIRE", desc: "Live from the Chain", count: "LIVE" },
-          { id: "findfloor", icon: "🗝", label: "FIND YOUR FLOOR", desc: "Where Do You Live?", count: "CHECK IN" },
+          { id: "findfloor", icon: "🗝️", label: "FIND YOUR FLOOR", desc: "Where Do You Live?", count: "CHECK IN" },
           { id: "hoteltoday", icon: "🌐", label: "THE HOTEL TODAY", desc: "Who Owns the Building?", count: "LIVE" },
           { id: "tower", icon: "🏢", label: "THE HOTEL", desc: "See the Building", count: "VISUAL" },
-        ].map((item, i) => (
-          <button type="button" key={item.id} onClick={() => onSelect(item.id)} style={{
-            background: "rgba(247,147,26,0.04)", border: "1px solid rgba(247,147,26,0.15)", borderRadius: 8,
-            padding: "24px 12px 20px", textAlign: "center", cursor: "pointer",
-            opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(20px)",
-            transition: `all .5s cubic-bezier(.22,1,.36,1) ${i * .08}s`,
-          }}>
-            <div aria-hidden="true" style={{ fontSize: 28, marginBottom: 10 }}>{item.icon}</div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: "#fff", fontFamily: "'Georgia',serif", letterSpacing: ".08em", marginBottom: 4 }}>{item.label}</div>
-            <div style={{ fontSize: 10, color: "rgba(255,255,255,.6)", fontFamily: "monospace" }}>{item.desc}</div>
-            <div style={{ marginTop: 10, display: "inline-block", padding: "3px 10px", background: "#2E1F0C", borderRadius: 20, fontSize: 10, color: ORANGE, fontFamily: "monospace", fontWeight: 600 }}>{item.count}</div>
-          </button>
+        ].map(({ id, ...tile }) => <Tile key={id} {...tile} look={WARM} onClick={() => onSelect(id)} />)}
+      </div>
+
+      <div style={{ height: 1, background: "rgba(255,255,255,.06)", margin: "24px 0" }} />
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 12 }}>
+        {MEDIA.map(({ id, active, count, ...tile }) => (
+          <Tile key={id} {...tile} count={count > 0 && `${count} ${count === 1 ? "TITLE" : "TITLES"}`} soon={!active} look={CARD} onClick={() => onSelect(id)} />
         ))}
       </div>
-
-      <div style={{ maxWidth: 700, margin: "12px auto 16px", padding: "0 24px", position: "relative", zIndex: 2 }}>
-        <div style={{ height: 1, background: "rgba(255,255,255,0.06)" }} />
-      </div>
-
-      {/* Media grid with brighter locked tiles */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 12, padding: "0 24px 40px", maxWidth: 700, margin: "0 auto", position: "relative", zIndex: 2 }}>
-        {MEDIA.map((m, i) => {
-          const locked = !m.active;
-          const Tile = locked ? "div" : "button";
-          return (
-            <Tile key={m.id} {...(locked ? {} : { type: "button", onClick: () => onSelect(m.id) })} style={{
-              background: locked ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.03)",
-              border: "1px solid", borderColor: locked ? "rgba(255,255,255,0.10)" : "rgba(255,255,255,0.06)",
-              borderRadius: 8, padding: "28px 16px 20px", textAlign: "center",
-              cursor: locked ? "default" : "pointer",
-              opacity: v ? 1 : 0,
-              transform: v ? "translateY(0)" : "translateY(20px)",
-              transition: `all .5s cubic-bezier(.22,1,.36,1) ${(i + 3) * .08}s`, position: "relative",
-            }}>
-              {locked && <div style={{ position: "absolute", top: 8, right: 8, fontSize: 9, color: "rgba(247,147,26,.9)", fontFamily: "monospace", fontWeight: 600 }}>SOON</div>}
-              <div aria-hidden="true" style={{ fontSize: 28, marginBottom: 10, opacity: locked ? 0.65 : 1 }}>{m.icon}</div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: locked ? "rgba(255,255,255,.7)" : "#fff", fontFamily: "'Georgia',serif", letterSpacing: ".1em", marginBottom: 4 }}>{m.label}</div>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace" }}>{m.desc}</div>
-              {m.count > 0 && <div style={{ marginTop: 10, display: "inline-block", padding: "3px 10px", background: "#2E1F0C", borderRadius: 20, fontSize: 10, color: ORANGE, fontFamily: "monospace", fontWeight: 600 }}>{m.count} {m.count === 1 ? "TITLE" : "TITLES"}</div>}
-            </Tile>
-          );
-        })}
-      </div>
-      <Support />
-      <div style={{ textAlign: "center", padding: "20px 24px 40px", position: "relative", zIndex: 2 }}>
-        <p style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".15em" }}>21,000,000 FLOORS · ONE FIRE · INFINITE STORIES</p>
-      </div>
-    </div>
+      <p style={{ ...LABEL, letterSpacing: ".15em", textAlign: "center", marginTop: 40 }}>21,000,000 FLOORS · ONE FIRE · INFINITE STORIES</p>
+    </Screen>
   );
 }
 
@@ -357,60 +403,38 @@ function Hub({ onSelect }) {
 const wordCount = (tale) =>
   (Math.round(tale.content.filter((part) => part !== "---").join(" ").split(/\s+/).length / 100) * 100).toLocaleString("en-US");
 
+const Arrow = () => <span aria-hidden="true" style={{ color: QUIET, fontSize: 20, flexShrink: 0 }}>›</span>;
+
 function TalesScreen({ onBack, go }) {
-  const [v, setV] = useState(false);
-  useEffect(() => { setTimeout(() => setV(true), 50); }, []);
   return (
-    <div style={{ minHeight: "100vh", background: DARK, position: "relative", overflow: "hidden" }}>
-      <Embers /><Noise /><Glow h={300} o={0.06} />
-      <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 12, position: "relative", zIndex: 2 }}>
-        <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.64)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
-        <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>/ TALES</span>
-      </div>
-      <div style={{ textAlign: "center", padding: "20px 24px 40px", position: "relative", zIndex: 2 }}>
-        <div aria-hidden="true" style={{ fontSize: 32, marginBottom: 12 }}>✍️</div>
-        <h1 style={{ fontSize: "clamp(24px,4vw,36px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>Tales from the Hotel</h1>
-        <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic" }}>Short stories set across the floors</p>
-        <p style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", marginTop: 10, lineHeight: 1.6, maxWidth: 420, marginLeft: "auto", marginRight: "auto" }}>Each tale is a window into a different floor, a different life. Read them in any order.</p>
-      </div>
-      <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 24px 40px", position: "relative", zIndex: 2 }}>
-        {TALES_DATA.map((tale, i) => (
-          <PageLink key={tale.id} to={talePath(tale)} go={go} style={{
-            background: "rgba(247,147,26,0.04)", border: "1px solid rgba(247,147,26,0.15)", borderRadius: 10, padding: 24, cursor: "pointer",
-            opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(20px)", transition: `all .6s cubic-bezier(.22,1,.36,1) ${i * .08}s`, marginBottom: 12,
-          }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
-              <div>
-                <h2 style={{ fontSize: 20, fontWeight: 700, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 4px" }}>{tale.title}</h2>
-                <div style={{ fontSize: 11, color: ORANGE, fontFamily: "monospace", letterSpacing: ".1em", opacity: .8 }}>{(tale.subtitle ?? "").toUpperCase()}</div>
-              </div>
-              <div style={{ padding: "4px 10px", background: "rgba(247,147,26,.15)", borderRadius: 20, fontSize: 10, color: ORANGE, fontFamily: "monospace", fontWeight: 600, whiteSpace: "nowrap" }}>{wordCount(tale)} WORDS</div>
+    <Screen back="NEXUS" onBack={onBack}>
+      <Heading icon="✍️" title="Tales from the Hotel" line="Short stories set across the floors">
+        <p style={{ ...NOTE, maxWidth: 440, margin: "8px auto 0" }}>Each tale is a window into a different floor, a different life. Read them in any order.</p>
+      </Heading>
+      {TALES_DATA.map((tale) => (
+        <PageLink key={tale.id} to={talePath(tale)} go={go} style={{ ...WARM, display: "flex", alignItems: "center", gap: 16, padding: 20, marginBottom: 12 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+              <h2 style={NAME}>{tale.title}</h2>
+              <span style={{ ...LABEL, whiteSpace: "nowrap" }}>{wordCount(tale)} WORDS</span>
             </div>
-            <p style={{ fontSize: 14, color: "rgba(255,255,255,.64)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: "0 0 12px", fontStyle: "italic" }}>{tale.teaser}</p>
-            <div style={{ display: "flex", gap: 16 }}>
-              <Meta label="FLOOR" value={tale.floor} />
-            </div>
-          </PageLink>
-        ))}
-        <div style={{ border: "1px dashed rgba(255,255,255,.08)", borderRadius: 10, padding: 32, textAlign: "center", marginTop: 16, opacity: v ? 1 : 0, transition: "opacity .6s ease .4s" }}>
-          <div style={{ fontSize: 13, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".1em" }}>MORE TALES COMING</div>
-          <div style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace", marginTop: 8 }}>The Hotel has 21,000,000 floors. We've barely begun.</div>
-        </div>
-      </div>
-      <Support />
-    </div>
+            <div style={{ ...NOTE, color: ORANGE, marginTop: 4 }}>{tale.floor}</div>
+            <p style={{ ...LINE, marginTop: 8 }}>{tale.teaser}</p>
+          </div>
+          <Arrow />
+        </PageLink>
+      ))}
+      <p style={{ ...LINE, textAlign: "center", marginTop: 32 }}>The Hotel has 21,000,000 floors. We've barely begun.</p>
+      <NewTales />
+    </Screen>
   );
 }
 
 /* ─── Tale Detail (reading view) ─── */
 
+const Divider = ({ style }) => <div aria-hidden="true" style={{ fontSize: 16, color: ORANGE, opacity: 0.35, textAlign: "center", ...style }}>─── ₿ ───</div>;
+
 function TaleDetail({ tale, lang, setLang, onBack, go }) {
-  const [v, setV] = useState(false);
-  useEffect(() => {
-    setV(false);
-    const fadeIn = setTimeout(() => setV(true), 50);
-    return () => clearTimeout(fadeIn);
-  }, [tale.id]);
   const hasTranslations = tale.translations && Object.keys(tale.translations).length > 0;
   const langs = hasTranslations ? ["en", ...Object.keys(tale.translations)] : ["en"];
   const langNames = { en: "English", es: "Español", pt: "Português", ja: "日本語", fr: "Français", de: "Deutsch", zh: "中文", ko: "한국어", ar: "العربية" };
@@ -422,110 +446,84 @@ function TaleDetail({ tale, lang, setLang, onBack, go }) {
   const endnote = lang === "en" ? tale.endnote : (t.endnote || tale.endnote);
   const endnoteCloser = lang === "en" ? tale.endnoteCloser : (t.endnoteCloser || tale.endnoteCloser);
   return (
-    <div style={{ minHeight: "100vh", background: DARK, position: "relative", overflow: "hidden" }}>
-      <Noise />
-      <div style={{ position: "relative", height: 160, overflow: "hidden" }}>
-        <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at center top,rgba(247,147,26,.12),rgba(247,147,26,.02) 60%,transparent)" }} />
-        <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 100, background: `linear-gradient(to top,${DARK},transparent)` }} />
-        <button onClick={onBack} style={{ position: "absolute", top: 20, left: 20, background: "rgba(0,0,0,.5)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.7)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace", zIndex: 3 }}>← BACK</button>
-      </div>
-      <div style={{ maxWidth: 600, margin: "-40px auto 0", padding: "0 24px 60px", position: "relative", zIndex: 2, opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(20px)", transition: "all .6s cubic-bezier(.22,1,.36,1)" }}>
-        <div style={{ textAlign: "center", marginBottom: 40 }}>
-          <div style={{ fontSize: 11, color: ORANGE, fontFamily: "monospace", letterSpacing: ".15em", marginBottom: 8, opacity: .9 }}>TALES FROM THE 21M HOTEL</div>
-          <h1 style={{ fontSize: "clamp(28px,5vw,40px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 6px", lineHeight: 1.1 }} lang={lang}>{title}</h1>
-          {dedication && (
-            <p style={{ fontSize: 14, color: "rgba(255,255,255,.64)", fontFamily: "'Georgia',serif", fontStyle: "italic", margin: "8px 0 0" }}>{dedication}</p>
-          )}
-          {tale.subtitle && <p style={{ fontSize: 14, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic", margin: "8px 0 16px" }}>{tale.subtitle}</p>}
-          {hasTranslations && (
-            <div style={{ display: "flex", justifyContent: "center", gap: 6, marginBottom: 12 }}>
-              {langs.map(l => (
-                <button type="button" key={l} lang={l} aria-pressed={lang === l} aria-label={`${langLabels[l] || l.toUpperCase()}, ${langNames[l] || l}`} onClick={() => setLang(l)} style={{
-                  background: lang === l ? ORANGE : "rgba(255,255,255,.06)",
-                  border: lang === l ? "1px solid " + ORANGE : "1px solid rgba(255,255,255,.1)",
-                  borderRadius: 4, color: lang === l ? DARK : "rgba(255,255,255,.6)",
-                  padding: "5px 12px", cursor: "pointer", fontSize: 11, fontWeight: 700,
-                  fontFamily: "monospace", letterSpacing: ".08em", transition: "all .2s ease",
-                }}>{langLabels[l] || l.toUpperCase()}</button>
-              ))}
-            </div>
-          )}
-          <div aria-hidden="true" style={{ fontSize: 16, color: ORANGE, opacity: 0.4 }}>─── ₿ ───</div>
-        </div>
-        <div lang={lang}>
-          {content.map((para, i) => {
-            if (para === "---") return (
-              <div key={i} aria-hidden="true" style={{ textAlign: "center", margin: "32px 0", fontSize: 16, color: ORANGE, opacity: 0.3 }}>─── ₿ ───</div>
-            );
-            const isShortDialogue = para.startsWith("\u201C") || para.startsWith("\u300C") || (para.startsWith('"') && para.length < 80);
-            const isShort = isShortDialogue && para.length < 80;
-            return (
-              <p key={i} style={{
-                fontSize: 16, color: "rgba(255,255,255,.8)", fontFamily: "'Georgia',serif",
-                lineHeight: 1.85, margin: isShort ? "0 0 8px" : "0 0 20px",
-                textIndent: isShort ? 0 : 24,
-              }}>{para}</p>
-            );
-          })}
-        </div>
-        {endnote && (
-          <>
-            <div style={{ textAlign: "center", marginTop: 48, marginBottom: 24 }}>
-              <div aria-hidden="true" style={{ fontSize: 16, color: ORANGE, opacity: 0.3 }}>─── ₿ ───</div>
-            </div>
-            <div style={{ maxWidth: 480, margin: "0 auto", padding: "0 12px" }}>
-              {endnote.split("\n\n").map((block, i) => (
-                <p key={i} style={{ fontSize: 13, color: "rgba(255,255,255,.64)", fontFamily: "'Georgia',serif", fontStyle: "italic", lineHeight: 1.7, margin: "0 0 12px", textAlign: "center" }}>{block}</p>
-              ))}
-              {endnoteCloser && (
-                <p style={{ fontSize: 13, color: ORANGE, fontFamily: "'Georgia',serif", fontStyle: "italic", lineHeight: 1.7, margin: "16px 0 0", textAlign: "center", opacity: .9 }}>{endnoteCloser}</p>
-              )}
-            </div>
-          </>
-        )}
-        {!endnote && (
-          <div style={{ textAlign: "center", marginTop: 48, marginBottom: 32 }}>
-            <div aria-hidden="true" style={{ fontSize: 16, color: ORANGE, opacity: 0.3 }}>─── ₿ ───</div>
+    <Screen key={tale.id} back="TALES" onBack={onBack} behind={<Glow />}>
+      <div style={{ textAlign: "center", padding: "32px 0 40px" }}>
+        <div style={{ ...LABEL, color: ORANGE, letterSpacing: ".15em", marginBottom: 8 }}>TALES FROM THE 21M HOTEL</div>
+        <h1 style={TITLE} lang={lang}>{title}</h1>
+        {dedication && <p style={{ ...LINE, marginTop: 8 }}>{dedication}</p>}
+        {tale.subtitle && <p style={{ ...LINE, marginTop: 8 }}>{tale.subtitle}</p>}
+        {hasTranslations && (
+          <div style={{ display: "flex", justifyContent: "center", gap: 8, marginTop: 16 }}>
+            {langs.map(l => (
+              <button type="button" key={l} lang={l} className="opens" aria-pressed={lang === l} aria-label={`${langLabels[l] || l.toUpperCase()}, ${langNames[l] || l}`} onClick={() => setLang(l)} style={{
+                ...LABEL, minWidth: 44, minHeight: 32, fontWeight: 700, borderRadius: 8, cursor: "pointer",
+                background: lang === l ? ORANGE : "rgba(255,255,255,.06)", border: `1px solid ${lang === l ? ORANGE : "rgba(255,255,255,.2)"}`, color: lang === l ? DARK : QUIET,
+              }}>{langLabels[l] || l.toUpperCase()}</button>
+            ))}
           </div>
         )}
-        <div style={{ textAlign: "center", marginTop: endnote ? 32 : 0 }}>
-          <div style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".12em", marginBottom: 12 }}>FLOOR</div>
-          <div style={{ fontSize: 12, color: "rgba(255,255,255,.6)", fontFamily: "monospace" }}>{tale.floor}</div>
-        </div>
-        {tale.file && (
-          <div style={{ textAlign: "center", marginTop: 32 }}>
-            <a href={`/tales/${tale.file}`} download={tale.file} style={{
-              display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none",
-              background: ORANGE, border: "none", color: DARK, padding: "12px 28px", borderRadius: 6,
-              cursor: "pointer", fontSize: 12, fontWeight: 700, fontFamily: "monospace", letterSpacing: ".05em",
-            }}>↓ DOWNLOAD PDF</a>
-          </div>
-        )}
-        <AfterTale tale={tale} lang={lang} go={go} />
+        <Divider style={{ marginTop: 16 }} />
       </div>
-      <Support />
-    </div>
+      <div lang={lang}>
+        {content.map((para, i) => {
+          if (para === "---") return <Divider key={i} style={{ margin: "32px 0" }} />;
+          const isShortDialogue = para.startsWith("\u201C") || para.startsWith("\u300C") || (para.startsWith('"') && para.length < 80);
+          const isShort = isShortDialogue && para.length < 80;
+          return <p key={i} style={{ ...STORY, lineHeight: 1.85, margin: isShort ? "0 0 8px" : "0 0 20px", textIndent: isShort ? 0 : 24 }}>{para}</p>;
+        })}
+      </div>
+      <Divider style={{ margin: "48px 0 24px" }} />
+      {endnote && (
+        <div style={{ maxWidth: 480, margin: "0 auto 32px", textAlign: "center" }}>
+          {endnote.split("\n\n").map((block, i) => <p key={i} style={{ ...LINE, marginBottom: 12 }}>{block}</p>)}
+          {endnoteCloser && <p style={{ ...LINE, color: ORANGE, marginTop: 16 }}>{endnoteCloser}</p>}
+        </div>
+      )}
+      <div style={{ textAlign: "center" }}>
+        <div style={LABEL}>FLOOR</div>
+        <div style={NOTE}>{tale.floor}</div>
+      </div>
+      <AfterTale tale={tale} lang={lang} go={go} />
+    </Screen>
+  );
+}
+
+// The card at the end of a tale or a floor that opens the next one
+function NextCard({ label, title, line, to, go }) {
+  return (
+    <PageLink to={to} go={go} style={{ ...WARM, border: "1px solid rgba(247,147,26,.35)", padding: 20 }}>
+      <div style={{ ...LABEL, color: ORANGE, fontWeight: 700, marginBottom: 8 }}>{label} →</div>
+      <div style={NAME}>{title}</div>
+      <p style={{ ...LINE, marginTop: 8 }}>{line}</p>
+    </PageLink>
+  );
+}
+
+// The newsletter's form is on the front page of michaelcaffrey.ai, under the heading with this id.
+const NEWSLETTER_URL = `${HUB_URL}/#news-heading`;
+
+function NewTales() {
+  return (
+    <p style={{ fontSize: 14, color: QUIET, fontFamily: SERIF, lineHeight: 1.6, marginTop: 16, textAlign: "center" }}>
+      Want to hear about new tales?<br />
+      <a href={NEWSLETTER_URL} target="_blank" rel="noopener" style={{ display: "inline-block", padding: "10px 0", color: ORANGE }}>Get the michaelcaffrey.ai newsletter</a>
+    </p>
   );
 }
 
 // Where to go when a tale ends: the next one in the list (after the last, the first), in the same language if it has it,
-// and word of new ones.
-// The newsletter's form is on the front page of michaelcaffrey.ai, under the heading with this id.
-const NEWSLETTER_URL = `${HUB_URL}/#news-heading`;
-
+// this one to keep, and word of new ones.
 function AfterTale({ tale, lang, go }) {
   const next = TALES_DATA[(TALES_DATA.findIndex((t) => t.id === tale.id) + 1) % TALES_DATA.length];
   return (
-    <nav aria-label="More tales" style={{ marginTop: 48 }}>
-      <PageLink to={inLang(talePath(next), next.translations?.[lang] ? lang : "en")} go={go} style={{ background: "rgba(247,147,26,0.06)", border: "1px solid rgba(247,147,26,0.35)", borderRadius: 10, padding: 24 }}>
-        <div style={{ fontSize: 11, color: ORANGE, fontFamily: "monospace", letterSpacing: ".15em", fontWeight: 700, marginBottom: 10 }}>NEXT TALE →</div>
-        <div style={{ fontSize: 22, fontWeight: 700, color: "#fff", fontFamily: "'Georgia',serif", marginBottom: 8 }}>{next.translations?.[lang]?.title || next.title}</div>
-        <p style={{ fontSize: 14, color: "rgba(255,255,255,.7)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: 0, fontStyle: "italic" }}>{next.teaser}</p>
-      </PageLink>
-      <p style={{ fontSize: 14, color: "rgba(255,255,255,.7)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: "20px 0 0", textAlign: "center" }}>
-        Want to hear about new tales?<br />
-        <a href={NEWSLETTER_URL} target="_blank" rel="noopener" style={{ display: "inline-block", padding: "10px 0", color: ORANGE }}>Get the michaelcaffrey.ai newsletter</a>
-      </p>
+    <nav aria-label="More tales" style={{ marginTop: 32 }}>
+      <NextCard label="NEXT TALE" title={next.translations?.[lang]?.title || next.title} line={next.teaser} to={inLang(talePath(next), next.translations?.[lang] ? lang : "en")} go={go} />
+      {tale.file && (
+        <div style={{ textAlign: "center", marginTop: 24 }}>
+          <a href={`/tales/${tale.file}`} download={tale.file} className="opens" style={OUTLINED}>↓ DOWNLOAD PDF{lang !== "en" && " (ENGLISH)"}</a>
+        </div>
+      )}
+      <NewTales />
     </nav>
   );
 }
@@ -533,179 +531,98 @@ function AfterTale({ tale, lang, go }) {
 /* ─── BookList (locked — placeholder for future) ─── */
 
 function BookList({ onBack, onPick }) {
-  const [v, setV] = useState(false);
-  useEffect(() => { setTimeout(() => setV(true), 50); }, []);
   return (
-    <div style={{ minHeight: "100vh", background: DARK, position: "relative", overflow: "hidden" }}>
-      <Embers /><Noise /><Glow h={300} o={0.06} />
-      <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 12, position: "relative", zIndex: 2 }}>
-        <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.64)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
-        <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>/ BOOKS</span>
-      </div>
-      <div style={{ textAlign: "center", padding: "20px 24px 40px", position: "relative", zIndex: 2 }}>
-        <div aria-hidden="true" style={{ fontSize: 32, marginBottom: 12 }}>📖</div>
-        <h1 style={{ fontSize: "clamp(24px,4vw,36px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>Books</h1>
-        <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic" }}>Novels and novellas set in The 21M Hotel</p>
-      </div>
-      <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 24px 40px", position: "relative", zIndex: 2 }}>
-        {BOOKS.map((b, i) => (
-          <div key={b.id} onClick={() => onPick(b)} style={{
-            background: "rgba(255,255,255,.02)", border: "1px solid rgba(255,255,255,.06)", borderRadius: 10, padding: 24, cursor: "pointer",
-            opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(20px)", transition: `all .6s cubic-bezier(.22,1,.36,1) ${i * .08}s`, marginBottom: 12,
-          }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
-              <div>
-                <h2 style={{ fontSize: 20, fontWeight: 700, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 4px" }}>{b.title}</h2>
-                <div style={{ fontSize: 11, color: ORANGE, fontFamily: "monospace", letterSpacing: ".1em", opacity: .8 }}>{b.genre.toUpperCase()}</div>
-              </div>
-              <div style={{ padding: "4px 10px", background: "rgba(247,147,26,.15)", borderRadius: 20, fontSize: 10, color: ORANGE, fontFamily: "monospace", fontWeight: 600, whiteSpace: "nowrap" }}>{b.words} WORDS</div>
-            </div>
-            <p style={{ fontSize: 14, color: "rgba(255,255,255,.7)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: "0 0 16px", fontStyle: "italic" }}>"{b.tagline}"</p>
-            <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: 0 }}>{b.description}</p>
-            <div style={{ display: "flex", gap: 16, marginTop: 16, paddingTop: 16, borderTop: "1px solid rgba(255,255,255,.05)", flexWrap: "wrap" }}>
-              <Meta label="FLOORS" value={b.floor} /><Meta label="HEAT" value={b.heat} /><Meta label="CHAPTERS" value={b.chapters} /><Meta label="BIBLE" value={b.bible} />
-            </div>
-          </div>
-        ))}
-        <div style={{ border: "1px dashed rgba(255,255,255,.08)", borderRadius: 10, padding: 32, textAlign: "center", marginTop: 16, opacity: v ? 1 : 0, transition: "opacity .6s ease .4s" }}>
-          <div style={{ fontSize: 13, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".1em" }}>MORE STORIES COMING</div>
-          <div style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace", marginTop: 8 }}>The Hotel has 21,000,000 floors. We've barely begun.</div>
-        </div>
-      </div>
-      <Support />
-    </div>
+    <Screen back="NEXUS" onBack={onBack}>
+      <Heading icon="📖" title="Books" line="Novels and novellas set in The 21M Hotel" />
+      {BOOKS.map((b) => (
+        <button type="button" key={b.id} onClick={() => onPick(b)} className="opens" style={{ ...CARD, display: "block", width: "100%", padding: 20, marginBottom: 12, textAlign: "left", cursor: "pointer" }}>
+          <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+            <span style={NAME}>{b.title}</span>
+            <span style={{ ...LABEL, whiteSpace: "nowrap" }}>{b.words} WORDS</span>
+          </span>
+          <span style={{ ...LABEL, display: "block", color: ORANGE, marginTop: 4 }}>{b.genre.toUpperCase()}</span>
+          <span style={{ ...LINE, display: "block", marginTop: 8 }}>"{b.tagline}"</span>
+          <span style={{ ...LINE, display: "block", fontStyle: "normal", marginTop: 8 }}>{b.description}</span>
+        </button>
+      ))}
+      <p style={{ ...LINE, textAlign: "center", marginTop: 32 }}>The Hotel has 21,000,000 floors. We've barely begun.</p>
+    </Screen>
   );
 }
 
-/* ─── BookDetail (unchanged) ─── */
+/* ─── BookDetail ─── */
 
 function BookDetail({ book, onBack }) {
-  const [v, setV] = useState(false);
-  useEffect(() => { setTimeout(() => setV(true), 50); }, []);
   return (
-    <div style={{ minHeight: "100vh", background: DARK, position: "relative", overflow: "hidden" }}>
-      <Embers /><Noise />
-      <div style={{ position: "relative", height: 200, overflow: "hidden" }}>
-        <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at center top,rgba(247,147,26,.15),rgba(247,147,26,.03) 60%,transparent)" }} />
-        <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 100, background: `linear-gradient(to top,${DARK},transparent)` }} />
-        <button onClick={onBack} style={{ position: "absolute", top: 20, left: 20, background: "rgba(0,0,0,.5)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.7)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace", zIndex: 3 }}>← BACK</button>
+    <Screen back="BOOKS" onBack={onBack}>
+      <div style={{ padding: "32px 0" }}>
+        <div style={{ ...LABEL, color: ORANGE, marginBottom: 8 }}>{book.genre.toUpperCase()}</div>
+        <h1 style={TITLE}>{book.title}</h1>
+        <p style={{ ...LINE, fontSize: 16, margin: "8px 0 24px" }}>{book.tagline}</p>
+        <a href={`/books/${book.file}`} download={book.file} style={FILLED}>↓ DOWNLOAD BOOK</a>
       </div>
-      <div style={{ maxWidth: 600, margin: "-60px auto 0", padding: "0 24px 40px", position: "relative", zIndex: 2, opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(20px)", transition: "all .6s cubic-bezier(.22,1,.36,1)" }}>
-        <div style={{ fontSize: 11, color: ORANGE, fontFamily: "monospace", letterSpacing: ".15em", marginBottom: 8, opacity: .9 }}>{book.genre.toUpperCase()}</div>
-        <h1 style={{ fontSize: "clamp(28px,5vw,40px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px", lineHeight: 1.1 }}>{book.title}</h1>
-        <p style={{ fontSize: 16, color: "rgba(255,255,255,.64)", fontFamily: "'Georgia',serif", fontStyle: "italic", margin: "0 0 24px", lineHeight: 1.5 }}>{book.tagline}</p>
-        <div style={{ marginBottom: 32 }}>
-          <a href={`/books/${book.file}`} download={book.file} style={{
-            display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none",
-            background: ORANGE, border: "none", color: DARK, padding: "14px 32px", borderRadius: 6,
-            cursor: "pointer", fontSize: 13, fontWeight: 700, fontFamily: "monospace", letterSpacing: ".05em",
-          }}>↓ DOWNLOAD BOOK</a>
-        </div>
-        <div style={{ background: "rgba(255,255,255,.02)", border: "1px solid rgba(255,255,255,.06)", borderRadius: 10, padding: 24, marginBottom: 20 }}>
-          <p style={{ fontSize: 15, color: "rgba(255,255,255,.7)", fontFamily: "'Georgia',serif", lineHeight: 1.7, margin: 0 }}>{book.description}</p>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 20 }}>
-          <Stat label="FLOOR RANGE" value={book.floor} /><Stat label="TEMPERATURE" value={book.heat} />
-          <Stat label="CHAPTERS" value={book.chapters} /><Stat label="WORD COUNT" value={book.words} />
-          <Stat label="CANON BIBLE" value={book.bible?.toUpperCase()} />
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {book.themes.map(t => <span key={t} style={{ padding: "5px 12px", background: "rgba(247,147,26,.08)", border: "1px solid rgba(247,147,26,.15)", borderRadius: 20, fontSize: 11, color: "rgba(247,147,26,.9)", fontFamily: "monospace" }}>{t}</span>)}
-        </div>
+      <p style={{ ...STORY, marginBottom: 20 }}>{book.description}</p>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 20 }}>
+        <Stat label="FLOOR RANGE" value={book.floor} /><Stat label="TEMPERATURE" value={book.heat} />
+        <Stat label="CHAPTERS" value={book.chapters} /><Stat label="WORD COUNT" value={book.words} />
+        <Stat label="CANON BIBLE" value={book.bible?.toUpperCase()} />
       </div>
-      <Support />
-    </div>
+      <p style={LABEL}>{book.themes.join(", ")}</p>
+    </Screen>
   );
 }
 
 /* ─── Floors Explorer ─── */
 
 // On the list of floors, and on each floor's own page: someone sent straight to a floor hasn't seen the list.
-function FictionNote({ color = "rgba(255,255,255,.55)" }) {
-  return <p style={{ fontSize: 10, color, fontFamily: "monospace", marginTop: 10, textAlign: "center", lineHeight: 1.6, maxWidth: 420, marginLeft: "auto", marginRight: "auto" }}>{FICTION_NOTE}</p>;
-}
+const FictionNote = () => <p style={{ ...NOTE, maxWidth: 440, margin: "12px auto 0", textAlign: "center" }}>{FICTION_NOTE}</p>;
 
 function FloorsList({ onBack, go }) {
-  const [v, setV] = useState(false);
-  useEffect(() => { setTimeout(() => setV(true), 50); }, []);
-
   return (
-    <div style={{ minHeight: "100vh", background: DARK, position: "relative", overflow: "hidden" }}>
-      <Embers /><Noise /><Glow h={300} o={0.06} />
-      <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 12, position: "relative", zIndex: 2 }}>
-        <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.64)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
-        <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>/ THE FLOORS</span>
-      </div>
-      <div style={{ textAlign: "center", padding: "20px 24px 40px", position: "relative", zIndex: 2 }}>
-        <div aria-hidden="true" style={{ fontSize: 32, marginBottom: 12 }}>🏨</div>
-        <h1 style={{ fontSize: "clamp(24px,4vw,36px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>Get to Know the Floors</h1>
-        <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic" }}>The Hotel is twenty-one million floors of civilization stacked on ice</p>
+    <Screen back="NEXUS" onBack={onBack}>
+      <Heading icon="🏨" title="Get to Know the Floors" line="The Hotel is twenty-one million floors of civilization stacked on ice">
         <FictionNote />
-      </div>
-      <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 24px 40px", position: "relative", zIndex: 2 }}>
-        {FLOORS_DATA.map((floor, i) => (
-          <PageLink key={floor.id} to={floorPath(floor)} go={go} style={{
-            background: "rgba(255,255,255,.02)", border: "1px solid rgba(255,255,255,.06)",
-            borderRadius: 10, padding: "18px 20px", cursor: "pointer",
-            opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(20px)",
-            transition: `all .6s cubic-bezier(.22,1,.36,1) ${Math.min(i, 8) * .06}s`, marginBottom: 10,
-            display: "flex", alignItems: "center", gap: 16,
-          }}>
-            <span aria-hidden="true" style={{ fontSize: 28, width: 36, textAlign: "center", flexShrink: 0 }}>{floor.icon}</span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <h2 style={{ fontSize: 17, fontWeight: 700, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 3px" }}>{floor.name}</h2>
-              <div style={{ fontSize: 10, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".08em" }}>{floor.floorRange}</div>
-            </div>
-            <span aria-hidden="true" style={{ color: "rgba(255,255,255,.55)", fontSize: 18, flexShrink: 0 }}>›</span>
-          </PageLink>
-        ))}
-      </div>
-      <Support />
-    </div>
+      </Heading>
+      {FLOORS_DATA.map((floor) => (
+        <PageLink key={floor.id} to={floorPath(floor)} go={go} style={{ ...CARD, display: "flex", alignItems: "center", gap: 16, padding: "16px 20px", marginBottom: 12 }}>
+          <span aria-hidden="true" style={{ fontSize: 28, width: 36, textAlign: "center", flexShrink: 0 }}>{floor.icon}</span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h2 style={NAME}>{floor.name}</h2>
+            <div style={LABEL}>{floor.floorRange}</div>
+          </div>
+          <Arrow />
+        </PageLink>
+      ))}
+    </Screen>
   );
 }
 
 /* ─── Floor Detail (a floor's own page) ─── */
 
-function FloorDetail({ floor, onBack }) {
-  const [v, setV] = useState(false);
+function FloorDetail({ floor, onBack, go }) {
   const accent = readable(floor.accent);
-  useEffect(() => { setTimeout(() => setV(true), 50); }, []);
+  const next = FLOORS_DATA[(FLOORS_DATA.indexOf(floor) + 1) % FLOORS_DATA.length];
   return (
-    <div style={{ minHeight: "100vh", background: DARK, position: "relative", overflow: "hidden" }}>
-      <Embers /><Noise /><Glow h={300} o={0.06} />
-      <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 12, position: "relative", zIndex: 2 }}>
-        <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.64)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← FLOORS</button>
-        <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>/ THE 21M HOTEL</span>
-      </div>
-      <div style={{ maxWidth: 600, margin: "0 auto", padding: "12px 24px 40px", position: "relative", zIndex: 2, opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(20px)", transition: "all .6s cubic-bezier(.22,1,.36,1)" }}>
-        <div style={{ background: "rgba(255,255,255,.02)", border: `1px solid ${floor.accent}33`, borderRadius: 10, padding: "28px 24px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 6 }}>
-            <span aria-hidden="true" style={{ fontSize: 36 }}>{floor.icon}</span>
-            <div>
-              <h1 style={{ fontSize: 22, fontWeight: 700, color: accent, fontFamily: "'Georgia',serif", margin: 0 }}>{floor.name}</h1>
-              <div style={{ fontSize: 10, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 2 }}>{floor.floorRange}</div>
-            </div>
+    <Screen key={floor.id} back="FLOORS" onBack={onBack} behind={<Glow />}>
+      <div style={{ ...CARD, border: `1px solid ${floor.accent}33`, padding: 24, marginTop: 16 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <span aria-hidden="true" style={{ fontSize: 40 }}>{floor.icon}</span>
+          <div>
+            <h1 style={{ ...TITLE, fontSize: 28, color: accent }}>{floor.name}</h1>
+            <div style={{ ...LABEL, marginTop: 4 }}>{floor.floorRange}</div>
           </div>
-          <p style={{ fontSize: 14, color: "rgba(255,255,255,.64)", fontFamily: "'Georgia',serif", fontStyle: "italic", margin: "8px 0 20px" }}>{floor.tagline}</p>
-          <div style={{ width: 30, height: 1, background: `${floor.accent}44`, marginBottom: 20 }} />
-          <p style={{ fontSize: 14, color: "rgba(255,255,255,.7)", fontFamily: "'Georgia',serif", lineHeight: 1.75, margin: "0 0 20px" }}>{floor.description}</p>
-          <div style={{ background: "rgba(0,0,0,.3)", borderLeft: `2px solid ${floor.accent}44`, padding: "14px 18px", borderRadius: "0 6px 6px 0" }}>
-            <p style={{ fontSize: 13, fontStyle: "italic", color: "rgba(255,255,255,.6)", lineHeight: 1.7, margin: 0, fontFamily: "'Georgia',serif" }}>{floor.lore}</p>
-          </div>
-          {floor.link && (
-            <a href={floor.link.url} target="_blank" rel="noopener noreferrer" style={{
-              display: "inline-flex", alignItems: "center", gap: 8, marginTop: 20,
-              padding: "12px 24px", background: "rgba(247,147,26,0.1)", border: `1px solid ${floor.accent}44`,
-              borderRadius: 6, color: accent, fontSize: 11, fontFamily: "monospace", fontWeight: 600,
-              letterSpacing: ".05em", textDecoration: "none",
-            }}>{floor.link.label}</a>
-          )}
         </div>
-        <div style={{ marginTop: 24 }}><FictionNote color="rgba(255,255,255,.64)" /></div>
+        <p style={{ ...LINE, fontSize: 16, margin: "12px 0 20px" }}>{floor.tagline}</p>
+        <div style={{ width: 30, height: 1, background: `${floor.accent}44`, marginBottom: 20 }} />
+        <p style={STORY}>{floor.description}</p>
+        <p style={{ ...LINE, lineHeight: 1.75, marginTop: 20, padding: "16px 20px", background: "rgba(0,0,0,.3)", borderLeft: `2px solid ${floor.accent}44`, borderRadius: "0 8px 8px 0" }}>{floor.lore}</p>
+        {floor.link && <a href={floor.link.url} target="_blank" rel="noopener noreferrer" className="opens" style={{ ...OUTLINED, padding: "8px 24px", marginTop: 20 }}>{floor.link.label}</a>}
       </div>
-      <Support />
-    </div>
+      <FictionNote />
+      <nav aria-label="More floors" style={{ marginTop: 32 }}>
+        <NextCard label="NEXT FLOOR" title={next.name} line={next.tagline} to={floorPath(next)} go={go} />
+      </nav>
+    </Screen>
   );
 }
 
@@ -714,67 +631,32 @@ function FloorDetail({ floor, onBack }) {
 function GlossaryEntry({ item }) {
   const [open, setOpen] = useState(false);
   return (
-    <div style={{
-      background: open ? "rgba(247,147,26,0.03)" : "rgba(255,255,255,.02)",
-      border: "1px solid", borderColor: open ? "rgba(247,147,26,0.15)" : "rgba(255,255,255,.06)",
-      borderRadius: 10, marginBottom: 8, transition: "all 0.2s ease", overflow: "hidden",
-    }}>
+    <div className="opens" style={{ ...(open ? WARM : CARD), marginBottom: 8 }}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ width: "100%", background: "none", border: "none", textAlign: "left", padding: "16px 20px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <div>
-          <span style={{ fontSize: 17, fontWeight: 700, color: open ? ORANGE : "#fff", fontFamily: "'Georgia',serif", transition: "color 0.2s" }}>{item.term}</span>
-          {item.aka && <span style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", marginLeft: 10 }}>aka "{item.aka}"</span>}
-        </div>
-        <span aria-hidden="true" style={{ color: "rgba(255,255,255,.55)", fontSize: 18, transform: open ? "rotate(90deg)" : "rotate(0deg)", transition: "transform 0.2s", flexShrink: 0 }}>›</span>
+        <span style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "0 12px" }}>
+          <span style={{ ...NAME, color: open ? ORANGE : "#fff" }}>{item.term}</span>
+          {item.aka && <span style={NOTE}>aka "{item.aka}"</span>}
+        </span>
+        <span aria-hidden="true" style={{ color: QUIET, fontSize: 20, transform: open ? "rotate(90deg)" : "none", transition: "transform .2s", flexShrink: 0 }}>›</span>
       </button>
-      {open && (
-        <div style={{ padding: "0 20px 20px", animation: "floorFadeIn 0.3s ease" }}>
-          <div style={{ width: 24, height: 1, background: "rgba(247,147,26,0.2)", marginBottom: 14 }} />
-          <p style={{ fontSize: 14, color: "rgba(255,255,255,.7)", fontFamily: "'Georgia',serif", lineHeight: 1.75, margin: 0 }}>{item.definition}</p>
-        </div>
-      )}
+      {open && <p className="arrive" style={{ ...STORY, padding: "0 20px 20px" }}>{item.definition}</p>}
     </div>
   );
 }
 
 function GlossaryScreen({ onBack }) {
-  const [v, setV] = useState(false);
   const [search, setSearch] = useState("");
-  useEffect(() => { setTimeout(() => setV(true), 50); }, []);
-  const filtered = GLOSSARY_DATA.filter(item =>
-    item.term.toLowerCase().includes(search.toLowerCase()) ||
-    item.definition.toLowerCase().includes(search.toLowerCase()) ||
-    (item.aka && item.aka.toLowerCase().includes(search.toLowerCase()))
-  );
+  const wanted = search.toLowerCase();
+  const found = GLOSSARY_DATA.filter((item) => [item.term, item.definition, item.aka].some((text) => text?.toLowerCase().includes(wanted)));
   return (
-    <div style={{ minHeight: "100vh", background: DARK, position: "relative", overflow: "hidden" }}>
-      <Embers /><Noise /><Glow h={300} o={0.06} />
-      <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 12, position: "relative", zIndex: 2 }}>
-        <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.64)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
-        <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>/ GLOSSARY</span>
-      </div>
-      <div style={{ textAlign: "center", padding: "20px 24px 32px", position: "relative", zIndex: 2 }}>
-        <div aria-hidden="true" style={{ fontSize: 32, marginBottom: 12 }}>📜</div>
-        <h1 style={{ fontSize: "clamp(24px,4vw,36px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>Glossary</h1>
-        <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic", marginBottom: 24 }}>The language of the Hotel. Learn it or freeze.</p>
-        <div style={{ maxWidth: 400, margin: "0 auto" }}>
-          <input type="text" aria-label="Search the glossary" placeholder="Search terms..." value={search} onChange={(e) => setSearch(e.target.value)}
-            style={{ width: "100%", padding: "10px 16px", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.4)", borderRadius: 6, color: "#fff", fontSize: 13, fontFamily: "monospace", boxSizing: "border-box" }} />
-        </div>
-      </div>
-      <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 24px 40px", position: "relative", zIndex: 2 }}>
-        {filtered.map((item, i) => (
-          <div key={item.term} style={{ opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(15px)", transition: `all .5s cubic-bezier(.22,1,.36,1) ${i * .04}s` }}>
-            <GlossaryEntry item={item} />
-          </div>
-        ))}
-        {filtered.length === 0 && (
-          <div style={{ textAlign: "center", padding: "40px 0" }}>
-            <p role="status" style={{ fontSize: 13, color: "rgba(255,255,255,.55)", fontFamily: "monospace", fontStyle: "italic" }}>No terms found. The Hotel keeps some secrets.</p>
-          </div>
-        )}
-      </div>
-      <Support />
-    </div>
+    <Screen back="NEXUS" onBack={onBack}>
+      <Heading icon="📜" title="Glossary" line="The language of the Hotel. Learn it or freeze.">
+        <input type="text" aria-label="Search the glossary" placeholder="Search terms..." value={search} onChange={(e) => setSearch(e.target.value)}
+          style={{ ...INPUT, maxWidth: 440, marginTop: 24 }} />
+      </Heading>
+      {found.map((item) => <GlossaryEntry key={item.term} item={item} />)}
+      {found.length === 0 && <p role="status" style={{ ...LINE, textAlign: "center" }}>No terms found. The Hotel keeps some secrets.</p>}
+    </Screen>
   );
 }
 
@@ -809,16 +691,6 @@ function usePublicCompanies() {
   }, [tries]);
   const retry = () => { setErr(false); setTries((n) => n + 1); };
   return { companies, err, retry };
-}
-
-// When an outside service doesn't answer
-function OutOfReach({ retry, children }) {
-  return (
-    <div style={{ textAlign: "center", padding: "24px 0 32px" }}>
-      <p role="alert" style={{ fontSize: 14, color: "rgba(255,255,255,.64)", fontFamily: "monospace", lineHeight: 1.6, margin: "0 0 16px" }}>{children}</p>
-      <button type="button" onClick={retry} style={{ minHeight: 44, padding: "0 20px", background: "none", border: "1px solid rgba(247,147,26,.6)", borderRadius: 8, color: ORANGE, fontSize: 14, fontWeight: 700, fontFamily: "monospace", letterSpacing: ".08em", cursor: "pointer" }}>TRY AGAIN</button>
-    </div>
-  );
 }
 
 /* ─── The Fire (Live Bitcoin Data) ─── */
@@ -1929,7 +1801,7 @@ export default function App() {
   const toHub = () => up("/");
   let view = <Hub onSelect={(id) => (id === "tales" || id === "floors" ? go(`/${id}`) : go("/", id))} />;
   if (page.tale) view = <TaleDetail tale={page.tale} lang={lang} setLang={setLang} onBack={() => up("/tales")} go={go} />;
-  if (page.floor) view = <FloorDetail floor={page.floor} onBack={() => up("/floors")} />;
+  if (page.floor) view = <FloorDetail floor={page.floor} onBack={() => up("/floors")} go={go} />;
   if (page.path === "/tales") view = <TalesScreen onBack={toHub} go={go} />;
   if (page.path === "/floors") view = <FloorsList onBack={toHub} go={go} />;
   if (screen === "glossary") view = <GlossaryScreen onBack={toHub} />;
