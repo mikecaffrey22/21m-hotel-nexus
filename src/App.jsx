@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { accountPageUrl, HUB_URL, sharedAccountEmail } from "./mcAccount.js";
-import { useAddress } from "./address.js";
+import { inLang, useAddress } from "./address.js";
 import { FICTION_NOTE, floorPath, talePath } from "./pages.js";
 import { FLOORS_DATA } from "./floors.js";
 import { TALES_DATA } from "./tales.js";
@@ -404,16 +404,13 @@ function TalesScreen({ onBack, go }) {
 
 /* ─── Tale Detail (reading view) ─── */
 
-function TaleDetail({ tale, onBack, go }) {
+function TaleDetail({ tale, lang, setLang, onBack, go }) {
   const [v, setV] = useState(false);
-  const [picked, setLang] = useState("en");
   useEffect(() => {
     setV(false);
     const fadeIn = setTimeout(() => setV(true), 50);
     return () => clearTimeout(fadeIn);
   }, [tale.id]);
-  // The language picked stays for the next tale, if that tale has it
-  const lang = tale.translations?.[picked] ? picked : "en";
   const hasTranslations = tale.translations && Object.keys(tale.translations).length > 0;
   const langs = hasTranslations ? ["en", ...Object.keys(tale.translations)] : ["en"];
   const langNames = { en: "English", es: "Español", pt: "Português", ja: "日本語", fr: "Français", de: "Deutsch", zh: "中文", ko: "한국어", ar: "العربية" };
@@ -443,7 +440,7 @@ function TaleDetail({ tale, onBack, go }) {
           {hasTranslations && (
             <div style={{ display: "flex", justifyContent: "center", gap: 6, marginBottom: 12 }}>
               {langs.map(l => (
-                <button type="button" key={l} lang={l} aria-pressed={lang === l} aria-label={`${langLabels[l] || l.toUpperCase()}, ${langNames[l] || l}`} onClick={() => { setLang(l); window.scrollTo(0, 0); }} style={{
+                <button type="button" key={l} lang={l} aria-pressed={lang === l} aria-label={`${langLabels[l] || l.toUpperCase()}, ${langNames[l] || l}`} onClick={() => setLang(l)} style={{
                   background: lang === l ? ORANGE : "rgba(255,255,255,.06)",
                   border: lang === l ? "1px solid " + ORANGE : "1px solid rgba(255,255,255,.1)",
                   borderRadius: 4, color: lang === l ? DARK : "rgba(255,255,255,.6)",
@@ -511,7 +508,8 @@ function TaleDetail({ tale, onBack, go }) {
   );
 }
 
-// Where to go when a tale ends: the next one in the list (after the last, the first), and word of new ones.
+// Where to go when a tale ends: the next one in the list (after the last, the first), in the same language if it has it,
+// and word of new ones.
 // The newsletter's form is on the front page of michaelcaffrey.ai, under the heading with this id.
 const NEWSLETTER_URL = `${HUB_URL}/#news-heading`;
 
@@ -519,7 +517,7 @@ function AfterTale({ tale, lang, go }) {
   const next = TALES_DATA[(TALES_DATA.findIndex((t) => t.id === tale.id) + 1) % TALES_DATA.length];
   return (
     <nav aria-label="More tales" style={{ marginTop: 48 }}>
-      <PageLink to={talePath(next)} go={go} style={{ background: "rgba(247,147,26,0.06)", border: "1px solid rgba(247,147,26,0.35)", borderRadius: 10, padding: 24 }}>
+      <PageLink to={inLang(talePath(next), next.translations?.[lang] ? lang : "en")} go={go} style={{ background: "rgba(247,147,26,0.06)", border: "1px solid rgba(247,147,26,0.35)", borderRadius: 10, padding: 24 }}>
         <div style={{ fontSize: 11, color: ORANGE, fontFamily: "monospace", letterSpacing: ".15em", fontWeight: 700, marginBottom: 10 }}>NEXT TALE →</div>
         <div style={{ fontSize: 22, fontWeight: 700, color: "#fff", fontFamily: "'Georgia',serif", marginBottom: 8 }}>{next.translations?.[lang]?.title || next.title}</div>
         <p style={{ fontSize: 14, color: "rgba(255,255,255,.7)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: 0, fontStyle: "italic" }}>{next.teaser}</p>
@@ -1910,9 +1908,10 @@ function TowerScreen({ onBack }) {
 /* ─── Main App ─── */
 
 export default function App() {
-  const { page, screen, go, up } = useAddress();
-  // Past the splash. The splash is for the front door: a reader sent to a tale or a floor is already inside.
-  const [inside, setInside] = useState(page.path !== "/");
+  const { page, screen, lang, go, up, setLang } = useAddress();
+  // Past the splash. The splash is for the front door: a reader sent to a tale or a floor, or who reloads one of the
+  // hub's screens, is already inside.
+  const [inside, setInside] = useState(page.path !== "/" || Boolean(screen));
 
   // When the screen changes, the keyboard and a screen reader start at the top of the new one, not where the old one
   // left them. Nothing moves on the first screen of a visit.
@@ -1929,7 +1928,7 @@ export default function App() {
 
   const toHub = () => up("/");
   let view = <Hub onSelect={(id) => (id === "tales" || id === "floors" ? go(`/${id}`) : go("/", id))} />;
-  if (page.tale) view = <TaleDetail tale={page.tale} onBack={() => up("/tales")} go={go} />;
+  if (page.tale) view = <TaleDetail tale={page.tale} lang={lang} setLang={setLang} onBack={() => up("/tales")} go={go} />;
   if (page.floor) view = <FloorDetail floor={page.floor} onBack={() => up("/floors")} />;
   if (page.path === "/tales") view = <TalesScreen onBack={toHub} go={go} />;
   if (page.path === "/floors") view = <FloorsList onBack={toHub} go={go} />;
