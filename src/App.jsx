@@ -294,8 +294,8 @@ function Hub({ onSelect }) {
       {/* Featured sections above media */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, padding: "0 24px 12px", maxWidth: 700, margin: "0 auto", position: "relative", zIndex: 2 }}>
         {[
-          { id: "floors", icon: "🏨", label: "THE FLOORS", desc: "Know the Building", count: "29 FLOORS" },
-          { id: "glossary", icon: "📜", label: "GLOSSARY", desc: "Hotel Lexicon", count: "20 TERMS" },
+          { id: "floors", icon: "🏨", label: "THE FLOORS", desc: "Know the Building", count: `${FLOORS_DATA.length} FLOORS` },
+          { id: "glossary", icon: "📜", label: "GLOSSARY", desc: "Hotel Lexicon", count: `${GLOSSARY_DATA.length} TERMS` },
           { id: "fire", icon: "🔥", label: "THE FIRE", desc: "Live from the Chain", count: "LIVE" },
           { id: "findfloor", icon: "🗝", label: "FIND YOUR FLOOR", desc: "Where Do You Live?", count: "CHECK IN" },
           { id: "hoteltoday", icon: "🌐", label: "THE HOTEL TODAY", desc: "Who Owns the Building?", count: "LIVE" },
@@ -353,6 +353,10 @@ function Hub({ onSelect }) {
 
 /* ─── Tales Screen ─── */
 
+// How long a tale is, in English, to the nearest hundred words. "---" is a line between two parts, not a word.
+const wordCount = (tale) =>
+  (Math.round(tale.content.filter((part) => part !== "---").join(" ").split(/\s+/).length / 100) * 100).toLocaleString("en-US");
+
 function TalesScreen({ onBack, go }) {
   const [v, setV] = useState(false);
   useEffect(() => { setTimeout(() => setV(true), 50); }, []);
@@ -380,7 +384,7 @@ function TalesScreen({ onBack, go }) {
                 <h2 style={{ fontSize: 20, fontWeight: 700, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 4px" }}>{tale.title}</h2>
                 <div style={{ fontSize: 11, color: ORANGE, fontFamily: "monospace", letterSpacing: ".1em", opacity: .8 }}>{(tale.subtitle ?? "").toUpperCase()}</div>
               </div>
-              <div style={{ padding: "4px 10px", background: "rgba(247,147,26,.15)", borderRadius: 20, fontSize: 10, color: ORANGE, fontFamily: "monospace", fontWeight: 600, whiteSpace: "nowrap" }}>{tale.words} WORDS</div>
+              <div style={{ padding: "4px 10px", background: "rgba(247,147,26,.15)", borderRadius: 20, fontSize: 10, color: ORANGE, fontFamily: "monospace", fontWeight: 600, whiteSpace: "nowrap" }}>{wordCount(tale)} WORDS</div>
             </div>
             <p style={{ fontSize: 14, color: "rgba(255,255,255,.64)", fontFamily: "'Georgia',serif", lineHeight: 1.6, margin: "0 0 12px", fontStyle: "italic" }}>{tale.teaser}</p>
             <div style={{ display: "flex", gap: 16 }}>
@@ -776,6 +780,49 @@ function GlossaryScreen({ onBack }) {
   );
 }
 
+/* ─── Real bitcoin numbers, from outside ─── */
+
+// An outside service that is busy can answer with an error that is JSON too, so look at the status before the numbers.
+async function getJson(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url} answered ${res.status}`);
+  return res.json();
+}
+
+const positive = (n) => {
+  if (!(Number.isFinite(n) && n > 0)) throw new Error("Not a number we can show");
+  return n;
+};
+
+// The public companies that hold bitcoin, from CoinGecko: null until they're here
+function usePublicCompanies() {
+  const [companies, setCompanies] = useState(null);
+  const [err, setErr] = useState(false);
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    getJson("https://api.coingecko.com/api/v3/companies/public_treasury/bitcoin")
+      .then((data) => {
+        if (!Array.isArray(data.companies)) throw new Error("No companies in the answer");
+        if (alive) setCompanies(data.companies);
+      })
+      .catch(() => { if (alive) setErr(true); });
+    return () => { alive = false; };
+  }, [tries]);
+  const retry = () => { setErr(false); setTries((n) => n + 1); };
+  return { companies, err, retry };
+}
+
+// When an outside service doesn't answer
+function OutOfReach({ retry, children }) {
+  return (
+    <div style={{ textAlign: "center", padding: "24px 0 32px" }}>
+      <p role="alert" style={{ fontSize: 14, color: "rgba(255,255,255,.64)", fontFamily: "monospace", lineHeight: 1.6, margin: "0 0 16px" }}>{children}</p>
+      <button type="button" onClick={retry} style={{ minHeight: 44, padding: "0 20px", background: "none", border: "1px solid rgba(247,147,26,.6)", borderRadius: 8, color: ORANGE, fontSize: 14, fontWeight: 700, fontFamily: "monospace", letterSpacing: ".08em", cursor: "pointer" }}>TRY AGAIN</button>
+    </div>
+  );
+}
+
 /* ─── The Fire (Live Bitcoin Data) ─── */
 
 function calcSupply(height) {
@@ -789,6 +836,13 @@ function calcSupply(height) {
     reward /= 2;
   }
   return Math.min(supply, 21000000);
+}
+
+// How many floors are still to be built, to the nearest ten thousand, without asking anyone: a new block comes about
+// every ten minutes, and block 840,000 (the 2024 halving) was found on 20 April 2024.
+function unbuiltFloors() {
+  const height = 840000 + (Date.now() - Date.UTC(2024, 3, 20)) / 600000;
+  return Math.round((21000000 - calcSupply(height)) / 10000) * 10000;
 }
 
 function BigFire({ intensity = 1 }) {
@@ -834,6 +888,7 @@ function FireScreen({ onBack }) {
   const [v, setV] = useState(false);
   const [data, setData] = useState(null);
   const [err, setErr] = useState(false);
+  const [tries, setTries] = useState(0);
   const [intensity, setIntensity] = useState(0.5);
 
   useEffect(() => { setTimeout(() => setV(true), 50); }, []);
@@ -842,26 +897,24 @@ function FireScreen({ onBack }) {
     let alive = true;
     async function fetchFire() {
       try {
-        const [heightRes, hashRes, priceRes] = await Promise.all([
-          fetch("https://mempool.space/api/blocks/tip/height"),
-          fetch("https://mempool.space/api/v1/mining/hashrate/1d"),
-          fetch("https://mempool.space/api/v1/prices"),
+        const [tip, hashData, priceData] = await Promise.all([
+          getJson("https://mempool.space/api/blocks/tip/height"),
+          getJson("https://mempool.space/api/v1/mining/hashrate/1d"),
+          getJson("https://mempool.space/api/v1/prices"),
         ]);
-        const height = await heightRes.json();
-        const hashData = await hashRes.json();
-        const priceData = await priceRes.json();
+        const height = positive(tip);
+        const hashrate = positive(hashData.currentHashrate);
+        const price = positive(priceData.USD);
         if (!alive) return;
 
         const supply = calcSupply(height);
         const occupied = Math.floor(supply);
         const remaining = 21000000 - occupied;
 
-        const hashrate = hashData.currentHashrate || 0;
         const ehash = hashrate / 1e18;
         const norm = Math.min(ehash / 1000, 1);
         setIntensity(0.3 + norm * 0.7);
 
-        const price = priceData.USD || 0;
         const marketCap = price * occupied;
 
         const genesis = new Date("2009-01-03T18:15:05Z");
@@ -875,14 +928,16 @@ function FireScreen({ onBack }) {
         const halvingHours = Math.floor((minutesUntilHalving / 60) % 24);
 
         setData({ occupied, remaining, ehash: ehash.toFixed(1), price, marketCap, daysBurned, halvingDays, halvingHours });
-      } catch (e) {
+        setErr(false);
+      } catch {
+        // The last good numbers stay up
         if (alive) setErr(true);
       }
     }
     fetchFire();
     const timer = setInterval(fetchFire, 30000);
     return () => { alive = false; clearInterval(timer); };
-  }, []);
+  }, [tries]);
 
   const fmt = (n) => n.toLocaleString();
   const fmtUsd = (n) => "$" + n.toLocaleString(undefined, { maximumFractionDigits: 0 });
@@ -916,11 +971,7 @@ function FireScreen({ onBack }) {
           <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic" }}>Live from the Bitcoin blockchain</p>
         </div>
 
-        {err && (
-          <div style={{ textAlign: "center", padding: "40px 24px" }}>
-            <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "monospace" }}>The Fire is beyond reach right now. Try again shortly.</p>
-          </div>
-        )}
+        {err && !data && <OutOfReach retry={() => { setErr(false); setTries((n) => n + 1); }}>The Fire is beyond reach right now.</OutOfReach>}
 
         {data && (
           <div style={{ maxWidth: 400, margin: "0 auto", padding: "0 24px 60px" }}>
@@ -1264,7 +1315,7 @@ function FindFloorScreen({ onBack }) {
               const satsPerFloor = 100000000;
               const totalFloors = result.sats / satsPerFloor;
               const fullFloors = Math.floor(totalFloors);
-              const partialPct = ((totalFloors - fullFloors) * 100).toFixed(2);
+              const partialPct = (Math.floor((result.sats % satsPerFloor) / 10000) / 100).toFixed(2);
               const pctOfHotel = ((result.sats / 2100000000000000) * 100);
               const pctDisplay = pctOfHotel < 0.000001 ? "< 0.000001%" : pctOfHotel < 0.01 ? pctOfHotel.toFixed(6) + "%" : pctOfHotel.toFixed(4) + "%";
 
@@ -1285,7 +1336,7 @@ function FindFloorScreen({ onBack }) {
                     </div>
                     <div style={{ background: "rgba(0,0,0,0.2)", borderRadius: 8, padding: "14px 12px", textAlign: "center" }}>
                       <div style={{ fontSize: 20, fontWeight: 800, color: fullFloors > 0 ? ORANGE : result.tier.color, fontFamily: "'Georgia',serif" }}>
-                        {fullFloors > 0 ? partialPct + "%" : totalFloors >= 0.01 ? (totalFloors * 100).toFixed(1) + "%" : "< 0.01%"}
+                        {result.sats > 0 && result.sats < 10000 ? "< 0.01%" : partialPct + "%"}
                       </div>
                       <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 4 }}>
                         {fullFloors > 0 ? "OF NEXT FLOOR" : "OF ONE FLOOR"}
@@ -1415,49 +1466,19 @@ const KNOWN_ENTITIES = [
 
 function HotelTodayScreen({ onBack }) {
   const [v, setV] = useState(false);
-  const [companies, setCompanies] = useState(null);
-  const [err, setErr] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const { companies, err, retry } = usePublicCompanies();
 
   useEffect(() => { setTimeout(() => setV(true), 50); }, []);
 
-  useEffect(() => {
-    let alive = true;
-    async function fetchData() {
-      try {
-        const res = await fetch("https://api.coingecko.com/api/v3/companies/public_treasury/bitcoin");
-        if (!res.ok) throw new Error("API error");
-        const data = await res.json();
-        if (!alive) return;
-
-        const apiCompanies = (data.companies || []).map(c => ({
-          name: c.name,
-          country: c.country || "—",
-          total_holdings: c.total_holdings || 0,
-          percentage_of_total_supply: c.percentage_of_total_supply || 0,
-          type: "Public Company",
-          note: null,
-        }));
-
-        const known = KNOWN_ENTITIES.map(e => ({
-          ...e,
-          percentage_of_total_supply: parseFloat(((e.total_holdings / 21000000) * 100).toFixed(3)),
-        }));
-
-        const all = [...known, ...apiCompanies].sort((a, b) => b.total_holdings - a.total_holdings);
-        setCompanies(all);
-        setLoading(false);
-      } catch (e) {
-        if (alive) { setErr(true); setLoading(false); }
-      }
-    }
-    fetchData();
-    return () => { alive = false; };
-  }, []);
+  // Without the public companies, the ones we know by heart still show
+  const holders = !companies && !err ? null : [
+    ...KNOWN_ENTITIES,
+    ...(companies || []).map((c) => ({ name: c.name, country: c.country || "—", total_holdings: c.total_holdings || 0, type: "Public Company" })),
+  ].sort((a, b) => b.total_holdings - a.total_holdings);
 
   const fmt = (n) => n.toLocaleString();
-  const totalClaimed = companies ? companies.reduce((sum, c) => sum + c.total_holdings, 0) : 0;
-  const pctClaimed = companies ? ((totalClaimed / 21000000) * 100).toFixed(1) : "0";
+  const totalClaimed = holders ? holders.reduce((sum, c) => sum + c.total_holdings, 0) : 0;
+  const pctClaimed = ((totalClaimed / 21000000) * 100).toFixed(1);
 
   const countryFlag = (c) => {
     if (c === "∅") return "∅";
@@ -1495,22 +1516,18 @@ function HotelTodayScreen({ onBack }) {
           <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic", maxWidth: 440, margin: "0 auto" }}>Every known entity with floors in the Hotel. Ranked by holdings. Updated live.</p>
         </div>
 
-        {loading && (
+        {!holders && (
           <div style={{ textAlign: "center", padding: "60px 24px" }}>
             <div role="status" style={{ fontSize: 13, color: "rgba(247,147,26,.9)", fontFamily: "monospace", animation: "pulse 2s ease-in-out infinite" }}>Checking the Ledger...</div>
           </div>
         )}
 
-        {err && (
-          <div style={{ textAlign: "center", padding: "40px 24px" }}>
-            <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "monospace" }}>The Ledger is beyond reach right now. Try again shortly.</p>
-          </div>
-        )}
+        {err && <OutOfReach retry={retry}>The Ledger is beyond reach right now.</OutOfReach>}
 
-        {companies && (
+        {holders && (
           <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 24px 60px" }}>
-            {/* Summary */}
-            <div style={{
+            {/* Summary: only when everyone is counted */}
+            {companies && <div style={{
               display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 20,
               opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(15px)",
               transition: "all .6s cubic-bezier(.22,1,.36,1) .1s",
@@ -1523,10 +1540,10 @@ function HotelTodayScreen({ onBack }) {
                 <div style={{ fontSize: 22, fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif" }}>{pctClaimed}%</div>
                 <div style={{ fontSize: 9, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".1em", marginTop: 6 }}>OF THE HOTEL</div>
               </div>
-            </div>
+            </div>}
 
             {/* Entity List */}
-            {companies.map((entity, i) => {
+            {holders.map((entity, i) => {
               const isSpecial = entity.type !== "Public Company";
               return (
                 <div key={entity.name + i} style={{
@@ -1635,38 +1652,21 @@ function TowerFire({ width }) {
 
 function TowerScreen({ onBack }) {
   const [v, setV] = useState(false);
-  const [apiTotal, setApiTotal] = useState(0);
-  const [loaded, setLoaded] = useState(false);
+  const { companies, err, retry } = usePublicCompanies();
+  const loaded = companies || err;
 
   useEffect(() => { setTimeout(() => setV(true), 50); }, []);
 
-  useEffect(() => {
-    let alive = true;
-    async function fetchData() {
-      try {
-        const res = await fetch("https://api.coingecko.com/api/v3/companies/public_treasury/bitcoin");
-        if (!res.ok) throw new Error();
-        const data = await res.json();
-        if (!alive) return;
-        setApiTotal((data.companies || []).reduce((s, c) => s + (c.total_holdings || 0), 0));
-        setLoaded(true);
-      } catch (e) { if (alive) setLoaded(true); }
-    }
-    fetchData();
-    return () => { alive = false; };
-  }, []);
-
   const TOTAL = 21000000;
-  const UNBUILT = 1200000;
+  const UNBUILT = unbuiltFloors();
   const NAKAMOTO = 1100000;
   const LOST_EST = 3700000;
   const govTotal = KNOWN_ENTITIES.filter(e => e.type === "Government").reduce((s, e) => s + e.total_holdings, 0);
   const etfTotal = KNOWN_ENTITIES.filter(e => e.type === "ETF").reduce((s, e) => s + e.total_holdings, 0);
   const privateTotal = KNOWN_ENTITIES.filter(e => e.type === "Private Company").reduce((s, e) => s + e.total_holdings, 0);
-  const individualTotal = KNOWN_ENTITIES.filter(e => e.type === "Individual").reduce((s, e) => s + e.total_holdings, 0);
-  const publicCoTotal = apiTotal;
+  const publicCoTotal = (companies || []).reduce((s, c) => s + (c.total_holdings || 0), 0);
   const knownLit = govTotal + etfTotal + privateTotal + publicCoTotal;
-  const believers = Math.max(TOTAL - UNBUILT - NAKAMOTO - LOST_EST - knownLit, 0) + individualTotal;
+  const believers = Math.max(TOTAL - UNBUILT - NAKAMOTO - LOST_EST - knownLit, 0);
   const litTotal = knownLit + believers;
   const darkRatio = LOST_EST / (TOTAL - UNBUILT - NAKAMOTO);
 
@@ -1676,7 +1676,10 @@ function TowerScreen({ onBack }) {
     { label: "Public Companies", amount: publicCoTotal, color: ORANGE, lit: true, desc: "Strategy, MARA, Metaplanet, Tesla & more" },
     { label: "Governments", amount: govTotal, color: "#6ab4ff", lit: true, desc: "US, China, UK, Ukraine, Bhutan, El Salvador" },
     { label: "ETFs", amount: etfTotal, color: "#50c878", lit: true, desc: "BlackRock, Fidelity, Grayscale, ARK, Bitwise" },
-    { label: "\u20bfelievers", amount: believers, color: ORANGE, lit: true, desc: "Individuals, HODLers, and millions of quiet wallets. Lights on." },
+    // Whoever is left. When the public companies can't be loaded, they're in here too, and it says so.
+    companies
+      ? { label: "\u20bfelievers", amount: believers, color: ORANGE, lit: true, desc: "Individuals, HODLers, and millions of quiet wallets. Lights on." }
+      : { label: "\u20bfelievers and Public Companies", amount: believers, color: ORANGE, lit: true, desc: "Counted together: the public companies can't be loaded right now." },
     { label: "Nakamoto Floors", amount: NAKAMOTO, lit: false, noWindows: false, desc: "Sealed. Untouched since the beginning." },
   ];
 
@@ -1835,6 +1838,8 @@ function TowerScreen({ onBack }) {
                 Dark windows & blacked-out floors = ~{fmt(LOST_EST)} lost coins scattered throughout
               </p>
             </div>
+
+            {err && <OutOfReach retry={retry}>The Ledger is beyond reach right now.</OutOfReach>}
 
             {/* Breakdown */}
             <div style={{ marginTop: 28 }}>

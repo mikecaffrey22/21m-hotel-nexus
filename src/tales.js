@@ -6,7 +6,6 @@ export const TALES_DATA = [
     title: "Ten Candles",
     subtitle: "A Tale from the El Salvador Floors",
     floor: "El Salvador Floors (70,000 – 80,000)",
-    words: "1,800",
     file: "Ten-Candles.pdf",
     teaser: "The morning Mateo turned ten, his mother let him eat a pupusa before breakfast.",
     content: [
@@ -146,7 +145,6 @@ export const TALES_DATA = [
     title: "Sterling",
     subtitle: "A Tale from the Gutter",
     floor: "The Gutter (Floors 1\u20133)",
-    words: "2,100",
     file: "Sterling.pdf",
     teaser: "The boy\u2019s name is Arlo Sterling. He is twenty-two years old. He lives in a corridor on Floor 1 that smells like urine and wet metal, and he has not left his cot in three days.",
     content: [
@@ -268,7 +266,6 @@ export const TALES_DATA = [
     title: "Michael\u2019s Club",
     subtitle: "A Tale from Floor 42,000",
     floor: "Michael\u2019s Club (Floor 42,000)",
-    words: "1,600",
     file: "Michaels-Club.pdf",
     teaser: "Floor 42,000 has one rule. Your name has to be Michael.",
     content: [
@@ -364,7 +361,6 @@ export const TALES_DATA = [
     title: "Soil",
     subtitle: "A Tale from the Agricultural Belt",
     floor: "Agricultural Belt (Floors 5,000\u201320,000)",
-    words: "1,800",
     file: "Soil.pdf",
     teaser: "The woman at the irrigation junction doesn\u2019t look up when he passes. She\u2019s been calibrating the same valve for twenty minutes. She is not calibrating a valve.",
     content: [
@@ -481,7 +477,6 @@ export const TALES_DATA = [
     title: "21",
     subtitle: "A Tale from the Nakamoto Floors",
     floor: "Nakamoto Floors (19,900,000\u201321,000,000)",
-    words: "1,800",
     file: "21.pdf",
     teaser: "The machines have been running for three years. They sound like a low-grade headache \u2014 a hum that lives behind the eyes and never leaves.",
     content: [
@@ -597,7 +592,6 @@ export const TALES_DATA = [
     title: "Running",
     subtitle: "A Tale from the Hal Finney Floor",
     floor: "The Hal Finney Floor (Floor 170)",
-    words: "1,900",
     file: "Running.pdf",
     teaser: "The Express Shaft dropped her six million floors, and when the doors opened, the first thing she noticed was the quiet.",
     dedication: "For Hal Finney.",
@@ -840,9 +834,8 @@ export const TALES_DATA = [
     id: "laszlos",
     title: "Laszlo\u2019s",
     floor: "Every Floor",
-    words: "~2,800 words",
     teaser: "Same name. Same logo. Completely different pizza depending on where you are.",
-    pdf: "tales/Laszlos.pdf",
+    file: "Laszlos.pdf",
     content: [
       "Dara Voss had a clipboard, a lanyard, and a job that mattered to exactly one person in the Hotel. That person was Dara Voss.",
       "Brand Compliance Officer, Laszlo’s Unified Standards Division. She’d held the title for three years. She’d conducted forty-six location audits across eleven floor clusters. She had a rating system. She had subcategories within the rating system. She had a color-coded tab on her tablet labeled CRUST INTEGRITY that she had designed herself and was quietly proud of.",
