@@ -1,14 +1,11 @@
 import { useEffect, useState } from "react";
 import { pageAt, SITE } from "./pages.js";
 
-// The address bar. What's on screen is one of two things:
-//   page     a page with its own address (pages.js)
-//   screen   one of the hub's other screens (the glossary, the Fire and so on). These have no address of their own:
-//            they show at "/". The browser remembers which one it was, so a reload stays on it.
+// The address bar. Everything past the splash is a page with its own address (pages.js).
 //
 // A tale read in another language says so in its address (/tales/running?lang=es), so a reload or a shared link keeps it.
 //
-// go(path)      opens a page; go("/", "fire") opens a screen
+// go(path)      opens a page
 // up(path)      the back buttons: back to where the reader was if that's the page they came from, or else opens it
 // setLang(lang) the language of the tale on screen
 export function useAddress() {
@@ -32,8 +29,8 @@ export function useAddress() {
     document.querySelector('link[rel="canonical"]')?.setAttribute("href", SITE + inLang(at.page.path, at.lang));
   }, [at.page, at.lang]);
 
-  const go = (path, screen = null) => {
-    window.history.pushState({ screen, from: at.screen || at.page.path }, "", path);
+  const go = (path) => {
+    window.history.pushState({ from: at.page.path }, "", path);
     setAt(now());
     window.scrollTo(0, 0);
   };
@@ -56,7 +53,6 @@ function now() {
   const lang = new URLSearchParams(window.location.search).get("lang");
   return {
     page,
-    screen: window.history.state?.screen || null,
     lang: Object.keys(page.tale?.translations || {}).includes(lang) ? lang : "en",
   };
 }

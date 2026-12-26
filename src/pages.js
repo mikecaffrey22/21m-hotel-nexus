@@ -59,13 +59,36 @@ export const PAGES = [
     description: `${sentence(floor.floorRange)} ${sentence(floor.tagline)} From the guide to The 21M Hotel, a fictional tower of 21,000,000 floors.`,
     floor,
   })),
+  {
+    path: "/glossary",
+    title: "The glossary of The 21M Hotel",
+    description: "What the words of The 21M Hotel mean, from the Great Check-In and the Ghost Floors to the Ledger and the Eternal Fire.",
+  },
+  {
+    path: "/fire",
+    title: "The Fire: live bitcoin numbers from The 21M Hotel",
+    description: "Live numbers from the Bitcoin blockchain, told as fiction: how long the Fire has burned, how many floors are built, and when the next halving comes.",
+  },
+  {
+    path: "/find-your-floor",
+    title: "Find Your Floor in The 21M Hotel",
+    description: "Enter an amount of sats, the smallest part of a bitcoin, and see which floor of The 21M Hotel it would put you on and what life is like there.",
+  },
+  {
+    path: "/hotel-today",
+    title: "The Hotel Today: who owns the floors of The 21M Hotel",
+    description: "Who holds bitcoin, shown as a tower of 21,000,000 floors: governments, ETFs, companies and the lost coins, with a ranked list of the known holders.",
+  },
 ];
+
+// Addresses that open another page
+export const MOVED = { "/hotel": "/hotel-today" };
 
 // The page at an address. An address that isn't one (a mistyped tale, say) gets the nearest that is: the tales, the
 // floors, or the front door.
 export function pageAt(pathname) {
   const path = pathname.replace(/\/+$/, "") || "/";
-  const find = (wanted) => PAGES.find((page) => page.path === wanted);
+  const find = (wanted) => PAGES.find((page) => page.path === (MOVED[wanted] || wanted));
   return find(path) || find(`/${path.split("/")[1]}`) || HOME;
 }
 

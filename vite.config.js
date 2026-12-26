@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { withWords } from './mcWords.js'
 import { pageWords } from './pageWords.js'
-import { HOME, PAGES, SITE, headTags, pageAt } from './src/pages.js'
+import { HOME, MOVED, PAGES, SITE, headTags, pageAt } from './src/pages.js'
 
 const HEAD = '<!-- page head -->'
 
@@ -28,11 +28,13 @@ function pageFiles() {
         if (!home.includes(headTags(HOME))) throw new Error('The build changed the page head: see vite.config.js')
         return home.replace(headTags(HOME), () => head)
       }
+      const wordsAndHead = (page) => withWords(withHead(headTags(page)), '21mhotel', pageWords(page))
       for (const page of PAGES) {
-        const html = withWords(withHead(headTags(page)), '21mhotel', pageWords(page))
-        if (page === HOME) bundle['index.html'].source = html
-        else write(`${page.path.slice(1)}/index.html`, html)
+        if (page === HOME) bundle['index.html'].source = wordsAndHead(page)
+        else write(`${page.path.slice(1)}/index.html`, wordsAndHead(page))
       }
+      // The page it opens, whose <head> says where it really is. The app then puts that in the address bar.
+      for (const path of Object.keys(MOVED)) write(`${path.slice(1)}/index.html`, wordsAndHead(pageAt(path)))
       write('404.html', withHead(`<title>${HOME.title}</title>\n    <meta name="robots" content="noindex" />`))
       write('sitemap.xml', [
         '<?xml version="1.0" encoding="UTF-8"?>',
