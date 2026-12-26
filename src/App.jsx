@@ -225,11 +225,11 @@ function AccountChip() {
 }
 
 // The michaelcaffrey.ai footer (mcShell.js) in the Hotel's colours: white and orange on the dark, in the lettering of
-// its small print. It sits over the embers and the fire, like Support.
+// its small print. It sits over the embers and the fire, like Support, and dims them so its words can be read.
 const footerLook = {
   position: "relative", zIndex: 2,
   "--mc-footer-text": "rgba(255,255,255,0.7)", "--mc-footer-muted": "rgba(255,255,255,0.5)",
-  "--mc-footer-accent": ORANGE, "--mc-footer-line": "rgba(247,147,26,0.12)", "--mc-footer-font": "monospace",
+  "--mc-footer-background": "rgba(10,10,10,0.75)", "--mc-footer-accent": ORANGE, "--mc-footer-line": "rgba(247,147,26,0.12)", "--mc-footer-font": "monospace",
 };
 
 function Glow({ h = 400, o = 0.08 }) {
