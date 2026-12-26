@@ -1,14 +1,14 @@
 // The Feedback form: the same form in every michaelcaffrey.ai app, for telling us about a problem or an idea.
 //
 // This file is the same in every app: michaelcaffrey.ai, Lotero, DOMVS, Little Steps, ShelfLife, TripForge, HomeSked,
-// The 21M Hotel and DollarDecay. It sits beside mcShell.js, whose footer opens it (Privacy · Terms · Feedback ·
+// The 21M Hotel and DollarDecay. It sits beside mcShell.js, whose footer opens it (Privacy, Terms, Feedback,
 // Account), and mcAccount.js, its only import. To change it, change it in one, then copy it to all the others.
 // SHARED-SHELL.md, in michaelcaffrey.ai, says where each copy is.
 //
-//   openFeedback({ app, name, lang })
+//   openFeedback({ app, lang, dark })
 //     Opens the form. `app` is this app's id, as the mc-feedback function knows it: michaelcaffrey, lotero, domvs,
-//     littlesteps, shelflife, tripforge, homesked, 21mhotel or dollardecay. `name` is what to call the app ("Lotero").
-//     `lang` is "en" or "es" (the page's language if left out).
+//     littlesteps, shelflife, tripforge, homesked, 21mhotel or dollardecay. `lang` is "en" or "es" (the page's
+//     language if left out). `dark` is whether the page behind it is dark (the device's own setting if left out).
 //
 // What's sent goes to the mc-feedback function in Supabase (Edge Functions → mc-feedback, in the shared project). It
 // saves the report in mc_feedback and emails it through Resend (RESEND_API_KEY, REPORTS_TO); Bug Triage sorts it from
@@ -31,21 +31,18 @@ const MAX_MESSAGE = 4000;
 const WORDS = {
   en: {
     title: "Send feedback",
-    intro: (name) => `Tell us what’s wrong, or what would make ${name} better.`,
     kind: "What is it?",
     bug: "Something’s wrong",
     idea: "An idea",
     bugLabel: "What happened?",
-    bugHint: "What you did, what you expected, and what happened instead.",
     ideaLabel: "What’s your idea?",
-    ideaHint: "",
     reply: "I’d like a reply",
     replyAt: (email) => `I’d like a reply at ${email}`,
     email: "Your email",
     small: "To help fix problems, we also send the page you’re on, your browser and screen, and the app’s recent errors.",
     privacy: "Privacy Policy",
     cancel: "Cancel",
-    send: "Send",
+    send: "Send feedback",
     sending: "Sending…",
     close: "Close",
     thanks: "Thank you. We got it.",
@@ -59,21 +56,18 @@ const WORDS = {
   },
   es: {
     title: "Enviar comentarios",
-    intro: (name) => `Cuéntanos qué falla, o qué haría mejor ${name}.`,
     kind: "¿Qué es?",
     bug: "Algo falla",
     idea: "Una idea",
     bugLabel: "¿Qué pasó?",
-    bugHint: "Qué hiciste, qué esperabas y qué pasó en cambio.",
     ideaLabel: "¿Cuál es tu idea?",
-    ideaHint: "",
     reply: "Quiero una respuesta",
     replyAt: (email) => `Quiero una respuesta en ${email}`,
     email: "Tu correo electrónico",
     small: "Para ayudar a corregir problemas, también enviamos la página en la que estás, tu navegador y pantalla, y los errores recientes de la app.",
     privacy: "Política de privacidad",
     cancel: "Cancelar",
-    send: "Enviar",
+    send: "Enviar comentarios",
     sending: "Enviando…",
     close: "Cerrar",
     thanks: "Gracias. Lo recibimos.",
@@ -174,8 +168,8 @@ function el(tag, props, ...kids) {
   return node;
 }
 
-// Its own styles, in its own shadow root, so an app's CSS can't reach it. The same look in every app: a card in the
-// page's light or dark, with michaelcaffrey.ai orange for the button and the focus ring.
+// Its own styles, in its own shadow root, so an app's CSS can't reach it. The same look in every app: a card as light
+// or dark as the page, with michaelcaffrey.ai orange for the button and the focus ring.
 const CSS = `
   :host { all: initial; }
   *, *::before, *::after { box-sizing: border-box; }
@@ -187,16 +181,14 @@ const CSS = `
     -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
   }
   dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
-  @media (prefers-color-scheme: dark) {
-    dialog { background: #1d1d1f; color: #f2f2f2; }
-  }
+  dialog.dark { background: #1d1d1f; color: #f2f2f2; color-scheme: dark; }
   form, .done { display: grid; gap: 16px; padding: 22px 20px 20px; }
   h2 { margin: 0; font-size: 20px; font-weight: 650; line-height: 1.25; }
   p { margin: 0; }
-  .intro, .hint, .small { color: color-mix(in srgb, currentColor 72%, transparent); }
-  .hint, .small { font-size: 13px; }
-  fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: 8px; }
-  legend, label.field { padding: 0; font-size: 14px; font-weight: 600; }
+  .small { font-size: 13px; color: color-mix(in srgb, currentColor 72%, transparent); }
+  fieldset { margin: 0; padding: 0; border: 0; }
+  legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  label.field { font-size: 14px; font-weight: 600; }
   .kinds { display: flex; flex-wrap: wrap; gap: 8px; }
   .kind { position: relative; }
   .kind input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
@@ -204,7 +196,7 @@ const CSS = `
     display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px;
     border: 1px solid color-mix(in srgb, currentColor 28%, transparent); font-size: 15px; cursor: pointer;
   }
-  .kind input:checked + span { border-color: #f7931a; background: color-mix(in srgb, #f7931a 18%, transparent); font-weight: 600; }
+  .kind input:checked + span { border-color: #f7931a; background: color-mix(in srgb, #f7931a 18%, transparent); }
   .kind input:focus-visible + span { outline: 2px solid #f7931a; outline-offset: 2px; }
   .stack { display: grid; gap: 6px; }
   textarea, input[type="email"] {
@@ -217,7 +209,7 @@ const CSS = `
   .check input { width: 20px; height: 20px; margin: 0; accent-color: #f7931a; flex: none; }
   .trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
   .error { color: #c2410c; font-size: 14px; font-weight: 600; }
-  @media (prefers-color-scheme: dark) { .error { color: #fb923c; } }
+  .dark .error { color: #fb923c; }
   .error:empty { display: none; }
   .small a { color: inherit; text-underline-offset: 3px; }
   .buttons { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
@@ -233,12 +225,11 @@ const CSS = `
 
 let current = null; // the form that's open, if one is
 
-export function openFeedback({ app, name, lang } = {}) {
+export function openFeedback({ app, lang, dark = window.matchMedia?.("(prefers-color-scheme: dark)").matches } = {}) {
   if (!inBrowser) return;
   if (current) current.remove();
 
   const words = WORDS[langOf(lang)];
-  const appName = name || "michaelcaffrey.ai";
   const signIn = signInOf();
   const noReply = ageBlocked(); // no reply offered, so no email asked for
 
@@ -260,19 +251,14 @@ export function openFeedback({ app, name, lang } = {}) {
   );
 
   const messageLabel = el("label", { class: "field", for: "mc-feedback-message" });
-  const hint = el("p", { class: "hint", id: "mc-feedback-hint" });
   const message = el("textarea", {
     id: "mc-feedback-message",
     name: "message",
     maxlength: MAX_MESSAGE,
     required: true,
-    "aria-describedby": "mc-feedback-hint",
   });
   const showKind = () => {
-    const isBug = bug.checked;
-    messageLabel.textContent = isBug ? words.bugLabel : words.ideaLabel;
-    hint.textContent = isBug ? words.bugHint : words.ideaHint;
-    hint.hidden = !hint.textContent;
+    messageLabel.textContent = bug.checked ? words.bugLabel : words.ideaLabel;
   };
   bug.addEventListener("change", showKind);
   idea.addEventListener("change", showKind);
@@ -299,9 +285,8 @@ export function openFeedback({ app, name, lang } = {}) {
     "form",
     { novalidate: true },
     el("h2", { id: "mc-feedback-title", text: words.title }),
-    el("p", { class: "intro", text: words.intro(appName) }),
     kinds,
-    el("div", { class: "stack" }, messageLabel, hint, message),
+    el("div", { class: "stack" }, messageLabel, message),
     !noReply && el("label", { class: "check" }, wantsReply, el("span", { text: signIn?.email ? words.replyAt(signIn.email) : words.reply })),
     !noReply && emailBox,
     el("div", { class: "trap", "aria-hidden": "true" }, trap),
@@ -316,7 +301,7 @@ export function openFeedback({ app, name, lang } = {}) {
   );
 
   const thanks = el("p", { text: words.thanks });
-  const refLine = el("p", { class: "intro" });
+  const refLine = el("p", { class: "small" });
   const closeButton = el("button", { type: "button", class: "primary", text: words.close });
   const done = el(
     "div",
@@ -327,7 +312,7 @@ export function openFeedback({ app, name, lang } = {}) {
     el("div", { class: "buttons" }, closeButton),
   );
 
-  const dialog = el("dialog", { "aria-labelledby": "mc-feedback-title" }, form, done);
+  const dialog = el("dialog", { class: dark && "dark", "aria-labelledby": "mc-feedback-title" }, form, done);
   root.append(el("style", { text: CSS }), dialog);
   document.body.append(host);
   current = host;

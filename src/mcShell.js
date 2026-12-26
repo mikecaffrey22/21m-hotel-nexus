@@ -9,10 +9,9 @@
 // Importing it once adds these tags:
 //
 //   <mc-footer app="tripforge"></mc-footer>
-//     The footer at the very end: the other apps, then Privacy · Terms · Feedback · Account · michaelcaffrey.ai.
-//     Feedback opens the Feedback form (mcReport.js), for telling us about a problem or an idea. Whatever is put
-//     inside it (a disclaimer, say) shows above them. An element with slot="links" goes in the row of links (for two,
-//     put <span slot="links">·</span> between them: it's drawn like the row's other dots).
+//     The footer at the very end: "More from michaelcaffrey.ai" with the other apps, then Privacy, Terms, Feedback and
+//     Account. Feedback opens the Feedback form (mcReport.js), for telling us about a problem or an idea. Whatever is
+//     put inside it (a disclaimer, say) shows above them. A link with slot="links" goes in the row of links.
 //     In the apps with accounts, it also asks people to agree when the Terms of Use change (termsNotice in mcAccount.js).
 //   <mc-loading label="Loading your trips"></mc-loading>
 //     The same loading sign in every app: three dots and what's loading, said to screen readers too. With `quiet`
@@ -29,7 +28,7 @@
 // mc-footer (in the app's CSS, or on the tag):
 //   --mc-footer-background  behind it (nothing: the page shows through)
 //   --mc-footer-text        the apps' names and the links (the text's colour around it)
-//   --mc-footer-muted       "More from michaelcaffrey.ai", the dots and the note (the text's colour, fainter)
+//   --mc-footer-muted       "More from" and the note (the text's colour, fainter)
 //   --mc-footer-accent      michaelcaffrey.ai, and the ring around a link reached with the keyboard (the text's colour)
 //   --mc-footer-line        the line along its top (the text's colour, very faint)
 //   --mc-footer-font        its type (the type around it)
@@ -131,8 +130,7 @@ export const TOKENS = {
 
 const WORDS = {
   en: {
-    appsName: "More apps from michaelcaffrey.ai",
-    more: "More from michaelcaffrey.ai",
+    more: "More from",
     privacy: "Privacy",
     terms: "Terms",
     feedback: "Feedback",
@@ -147,8 +145,7 @@ const WORDS = {
     termsFailed: "That didn’t save. Reload the page and try again.",
   },
   es: {
-    appsName: "Más apps de michaelcaffrey.ai",
-    more: "Más de michaelcaffrey.ai",
+    more: "Más de",
     privacy: "Privacidad",
     terms: "Términos",
     feedback: "Comentarios",
@@ -216,6 +213,16 @@ function iconOf(app, size) {
     { once: true },
   );
   return img;
+}
+
+// Whether a colour is a light one: the footer's words are light where an app is dark, so its Feedback form is dark too.
+function isLight(color) {
+  const pen = document.createElement("canvas").getContext("2d");
+  if (!pen) return undefined;
+  pen.fillStyle = color;
+  pen.fillRect(0, 0, 1, 1);
+  const [red, green, blue] = pen.getImageData(0, 0, 1, 1).data;
+  return red * 0.3 + green * 0.59 + blue * 0.11 > 140;
 }
 
 // Keeps a link to the account page pointing back at the page as it is now (an app can change its address).
@@ -291,27 +298,26 @@ const FOOTER_CSS = `
     -webkit-text-size-adjust: 100%;
   }
   .inner { display: grid; justify-items: center; gap: 22px; max-width: 64rem; margin: 0 auto; }
-  .note, .label, .dot { color: ${MUTED}; }
+  .note, .label { color: ${MUTED}; }
   .note { max-width: 42rem; }
   .note[hidden] { display: none; }
   ::slotted(*) { margin: 0; }
-  .label { margin: 0 0 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
+  .label { margin: 0; }
   .others { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 2px; }
   .others a {
     display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; border-radius: 10px;
     color: inherit; font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap;
   }
   .others .icon { width: 24px; height: 24px; font-size: 12px; }
-  .links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; }
-  .links a, .links .feedback {
+  .links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 8px; }
+  .links a, .links .feedback, .label a {
     display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px;
     color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
     text-underline-offset: 4px;
   }
   /* Feedback opens a form, so it's a button, drawn like the links beside it */
   .links .feedback { margin: 0; border: 0; background: none; font: inherit; cursor: pointer; }
-  .links .home { color: ${ACCENT}; text-decoration-color: color-mix(in srgb, ${ACCENT} 55%, transparent); }
-  .dot[hidden] { display: none; }
+  .label a { padding: 0; color: ${ACCENT}; text-decoration-color: color-mix(in srgb, ${ACCENT} 55%, transparent); }
   /* An app's own links (slot="links") are its elements, so its own styles for links would beat these, unless
      these are !important: then the ones in here win. That way they look like the rest of the row in every app. */
   .links ::slotted(a) {
@@ -320,10 +326,9 @@ const FOOTER_CSS = `
     text-decoration: underline !important; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent) !important;
     text-underline-offset: 4px !important;
   }
-  .links ::slotted(:not(a)) { margin: 0 !important; padding: 0 !important; font: inherit !important; color: ${MUTED} !important; }
   @media (hover: hover) and (pointer: fine) {
     .others a:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
-    .links a:hover, .links .feedback:hover { text-decoration-color: currentColor; }
+    .links a:hover, .links .feedback:hover, .label a:hover { text-decoration-color: currentColor; }
     .links ::slotted(a:hover) { text-decoration-color: currentColor !important; }
   }
   a:focus-visible, .feedback:focus-visible { outline: 2px solid ${ACCENT}; outline-offset: 2px; border-radius: 6px; }
@@ -455,7 +460,6 @@ class McFooter extends ShellPart {
     const lang = langOf(this);
     const words = WORDS[lang];
     const legal = legalLinks(lang);
-    const dot = () => el("span", { class: "dot", "aria-hidden": "true", text: "·" });
 
     const noteSlot = el("slot");
     const note = el("div", { class: "note", part: "note" }, noteSlot);
@@ -464,20 +468,13 @@ class McFooter extends ShellPart {
     };
     noteSlot.addEventListener("slotchange", showNote);
 
-    const moreSlot = el("slot", { name: "links" });
-    const moreDot = dot();
-    const showMore = () => {
-      moreDot.hidden = moreSlot.assignedElements({ flatten: true }).length === 0;
-    };
-    moreSlot.addEventListener("slotchange", showMore);
-
     const account = el("a", { text: words.account });
     aimAtAccount(account, () => ({ lang }));
 
     const here = appOf(this);
     const feedback = el("button", { type: "button", class: "feedback", text: words.feedback });
     feedback.addEventListener("click", () =>
-      openFeedback({ app: here, name: APPS.find((app) => app.id === here)?.name, lang }),
+      openFeedback({ app: here, lang, dark: isLight(getComputedStyle(this).color) }),
     );
 
     this.draw(
@@ -491,8 +488,8 @@ class McFooter extends ShellPart {
           note,
           el(
             "nav",
-            { "aria-label": words.appsName },
-            el("p", { class: "label", "aria-hidden": "true", text: words.more }),
+            { "aria-labelledby": "more" },
+            el("p", { class: "label", id: "more" }, `${words.more} `, el("a", { href: HUB_URL, text: "michaelcaffrey.ai" })),
             el(
               "ul",
               { class: "others" },
@@ -505,22 +502,15 @@ class McFooter extends ShellPart {
             "nav",
             { class: "links", "aria-label": words.legal },
             el("a", { href: legal.privacy, target: "_blank", rel: "noopener", text: words.privacy }),
-            dot(),
             el("a", { href: legal.terms, target: "_blank", rel: "noopener", text: words.terms }),
-            dot(),
             feedback,
-            dot(),
             account,
-            moreDot,
-            moreSlot,
-            dot(),
-            el("a", { class: "home", href: HUB_URL, text: "michaelcaffrey.ai" }),
+            el("slot", { name: "links" }),
           ),
         ),
       ),
     );
     showNote();
-    showMore();
     if (!ONLY_LOOK.includes(here)) setTimeout(() => this.isConnected && askAboutTerms(langOf(this)), 4000); // (once it's settled)
   }
 }
