@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
 import { accountPageUrl, HUB_URL, sharedAccountEmail } from "./mcAccount.js";
 import { inLang, useAddress } from "./address.js";
 import { FICTION_NOTE, floorPath, talePath } from "./pages.js";
@@ -1091,147 +1091,73 @@ const KNOWN_ENTITIES = [
   { name: "Cardone Capital", country: "🇺🇸", total_holdings: 2000, type: "Private Company", note: "Estimated — hybrid real estate + BTC funds" },
 ];
 
-function HotelTodayScreen({ onBack }) {
-  const [v, setV] = useState(false);
-  const { companies, err, retry } = usePublicCompanies();
+const TYPE_COLORS = { Monument: "#A3A3A3", ETF: "#50c878", Government: "#6ab4ff", "Private Company": "#ffb464", "Public Company": ORANGE };
 
-  useEffect(() => { setTimeout(() => setV(true), 50); }, []);
+// CoinGecko gives a country as two letters, and each one has a flag: US is 🇺🇸. Anything longer has none.
+const flag = (country) => (/^[A-Z]{2}$/.test(country) ? String.fromCodePoint(...[...country].map((letter) => letter.charCodeAt(0) + 127397)) : country.length > 4 ? "" : country);
+
+const FIRST_SHOWN = 25;
+
+function HotelTodayScreen({ onBack }) {
+  const { companies, err, retry } = usePublicCompanies();
+  const [all, setAll] = useState(false);
+  const firstNew = useRef(null);
+
+  // The button that was pressed is gone, so the keyboard goes on from the first name it brought
+  useEffect(() => { if (all) firstNew.current?.focus({ preventScroll: true }); }, [all]);
 
   // Without the public companies, the ones we know by heart still show
   const holders = !companies && !err ? null : [
     ...KNOWN_ENTITIES,
-    ...(companies || []).map((c) => ({ name: c.name, country: c.country || "—", total_holdings: c.total_holdings || 0, type: "Public Company" })),
+    ...(companies || []).map((c) => ({ name: c.name, country: c.country || "", total_holdings: c.total_holdings || 0, type: "Public Company" })),
   ].sort((a, b) => b.total_holdings - a.total_holdings);
-
-  const fmt = (n) => n.toLocaleString();
-  const totalClaimed = holders ? holders.reduce((sum, c) => sum + c.total_holdings, 0) : 0;
-  const pctClaimed = ((totalClaimed / 21000000) * 100).toFixed(1);
-
-  const countryFlag = (c) => {
-    if (c === "∅") return "∅";
-    if (c.length <= 4) return c;
-    const flags = { US: "🇺🇸", CA: "🇨🇦", JP: "🇯🇵", GB: "🇬🇧", HK: "🇭🇰", DE: "🇩🇪", AU: "🇦🇺", TH: "🇹🇭", SG: "🇸🇬", NO: "🇳🇴", KR: "🇰🇷", CN: "🇨🇳", BR: "🇧🇷", CH: "🇨🇭", SE: "🇸🇪", IN: "🇮🇳", FR: "🇫🇷", TW: "🇹🇼", NL: "🇳🇱", AR: "🇦🇷" };
-    return flags[c] || c;
-  };
-
-  const typeBadge = (type) => {
-    const colors = {
-      "Government": { bg: "rgba(100,180,255,0.12)", border: "rgba(100,180,255,0.25)", text: "#6ab4ff" },
-      "Individual": { bg: "rgba(180,130,255,0.12)", border: "rgba(180,130,255,0.25)", text: "#b482ff" },
-      "Monument": { bg: "rgba(120,120,120,0.12)", border: "rgba(120,120,120,0.25)", text: "#A3A3A3" },
-      "Public Company": { bg: "rgba(247,147,26,0.08)", border: "rgba(247,147,26,0.15)", text: ORANGE },
-      "ETF": { bg: "rgba(80,200,120,0.12)", border: "rgba(80,200,120,0.25)", text: "#50c878" },
-      "Private Company": { bg: "rgba(255,180,100,0.12)", border: "rgba(255,180,100,0.25)", text: "#ffb464" },
-    };
-    const c = colors[type] || colors["Public Company"];
-    return { background: c.bg, border: `1px solid ${c.border}`, color: c.text, padding: "2px 8px", borderRadius: 12, fontSize: 8, fontFamily: "monospace", letterSpacing: ".06em", fontWeight: 600, whiteSpace: "nowrap" };
-  };
+  const totalClaimed = holders?.reduce((sum, c) => sum + c.total_holdings, 0);
 
   return (
-    <div style={{ minHeight: "100vh", background: DARK, position: "relative", overflow: "hidden" }}>
-      <Embers /><Noise /><Glow h={300} o={0.06} />
+    <Screen back="NEXUS" onBack={onBack}>
+      <Heading icon="🌐" title="The Hotel Today" line="Every known entity with floors in the Hotel. Ranked by holdings. Updated live." />
 
-      <div style={{ position: "relative", zIndex: 2 }}>
-        <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 12 }}>
-          <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.64)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
-          <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>/ THE HOTEL TODAY</span>
-        </div>
+      {!holders && <Loading label="Checking the Ledger" />}
+      {err && <OutOfReach retry={retry}>The Ledger is beyond reach right now.</OutOfReach>}
 
-        <div style={{ textAlign: "center", padding: "30px 24px 24px" }}>
-          <div aria-hidden="true" style={{ fontSize: 48, marginBottom: 16 }}>🌐</div>
-          <h1 style={{ fontSize: "clamp(28px,5vw,42px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>The Hotel Today</h1>
-          <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic", maxWidth: 440, margin: "0 auto" }}>Every known entity with floors in the Hotel. Ranked by holdings. Updated live.</p>
-        </div>
-
-        {!holders && (
-          <div style={{ textAlign: "center", padding: "60px 24px" }}>
-            <div role="status" style={{ fontSize: 13, color: "rgba(247,147,26,.9)", fontFamily: "monospace", animation: "pulse 2s ease-in-out infinite" }}>Checking the Ledger...</div>
-          </div>
-        )}
-
-        {err && <OutOfReach retry={retry}>The Ledger is beyond reach right now.</OutOfReach>}
-
-        {holders && (
-          <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 24px 60px" }}>
-            {/* Summary: only when everyone is counted */}
-            {companies && <div style={{
-              display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 20,
-              opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(15px)",
-              transition: "all .6s cubic-bezier(.22,1,.36,1) .1s",
-            }}>
-              <div style={{ background: "rgba(247,147,26,0.06)", border: "1px solid rgba(247,147,26,0.15)", borderRadius: 10, padding: "20px 16px", textAlign: "center" }}>
-                <div style={{ fontSize: 22, fontWeight: 800, color: ORANGE, fontFamily: "'Georgia',serif" }}>{fmt(totalClaimed)}</div>
-                <div style={{ fontSize: 9, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".1em", marginTop: 6 }}>FLOORS CLAIMED</div>
-              </div>
-              <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, padding: "20px 16px", textAlign: "center" }}>
-                <div style={{ fontSize: 22, fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif" }}>{pctClaimed}%</div>
-                <div style={{ fontSize: 9, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".1em", marginTop: 6 }}>OF THE HOTEL</div>
-              </div>
-            </div>}
-
-            {/* Entity List */}
-            {holders.map((entity, i) => {
-              const isSpecial = entity.type !== "Public Company";
-              return (
-                <div key={entity.name + i} style={{
-                  display: "flex", alignItems: "center", gap: 12,
-                  padding: "14px 16px",
-                  background: isSpecial ? "rgba(247,147,26,0.03)" : "rgba(255,255,255,0.015)",
-                  border: "1px solid",
-                  borderColor: isSpecial ? "rgba(247,147,26,0.1)" : "rgba(255,255,255,0.04)",
-                  borderRadius: 8, marginBottom: 6,
-                  opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(10px)",
-                  transition: `all .4s cubic-bezier(.22,1,.36,1) ${Math.min(i * .03, 1)}s`,
-                }}>
-                  {/* Rank */}
-                  <div style={{ width: 28, fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace", textAlign: "center", flexShrink: 0 }}>
-                    {i + 1}
-                  </div>
-
-                  {/* Flag */}
-                  <div style={{ color: "rgba(255,255,255,.7)", fontSize: 18, width: 24, textAlign: "center", flexShrink: 0 }}>
-                    {countryFlag(entity.country)}
-                  </div>
-
-                  {/* Name + Type */}
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: isSpecial ? "#fff" : "rgba(255,255,255,.8)", fontFamily: "'Georgia',serif", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {entity.name}
-                    </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3 }}>
-                      <span style={typeBadge(entity.type)}>{entity.type.toUpperCase()}</span>
-                      {entity.note && <span style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entity.note}</span>}
-                    </div>
-                  </div>
-
-                  {/* Holdings */}
-                  <div style={{ textAlign: "right", flexShrink: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: isSpecial ? ORANGE : "rgba(255,255,255,.7)", fontFamily: "'Georgia',serif" }}>
-                      {fmt(entity.total_holdings)}
-                    </div>
-                    <div style={{ fontSize: 8, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".06em", marginTop: 2 }}>
-                      FLOORS
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-
-            {/* Footer Notes */}
-            <div style={{ marginTop: 20, padding: "16px 18px", background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: 8 }}>
-              <p style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", lineHeight: 1.8, margin: 0 }}>
-                Public company data updates live via CoinGecko. Government, ETF, private company, and individual holdings are updated periodically.
-                Nakamoto Floors represent the estimated coins held in Satoshi's original wallets — untouched since the beginning. Numbers marked as estimated are based on the best publicly available data.
-              </p>
+      {holders && (
+        <>
+          {/* Only when everyone is counted */}
+          {companies && (
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 24 }}>
+              <Stat label="FLOORS CLAIMED" value={totalClaimed.toLocaleString()} />
+              <Stat label="OF THE HOTEL" value={`${((totalClaimed / 21000000) * 100).toFixed(1)}%`} color="#fff" />
             </div>
-          </div>
-        )}
-      </div>
-      <Support />
-    </div>
+          )}
+
+          <div style={{ ...LABEL, textAlign: "right", paddingBottom: 8 }}>FLOORS</div>
+          <ol style={{ listStyle: "none" }}>
+            {(all ? holders : holders.slice(0, FIRST_SHOWN)).map((entity, i) => (
+              <li key={entity.name + i} ref={i === FIRST_SHOWN ? firstNew : null} tabIndex={i === FIRST_SHOWN ? -1 : undefined} style={{ display: "flex", alignItems: "baseline", gap: 12, padding: "12px 0", borderTop: "1px solid rgba(255,255,255,.08)" }}>
+                <span style={{ ...NOTE, width: 24, textAlign: "right", flexShrink: 0 }}>{i + 1}</span>
+                <span style={{ fontSize: 16, color: BODY, width: 24, textAlign: "center", flexShrink: 0 }}>{flag(entity.country)}</span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ ...NAME, fontSize: 16 }}>{entity.name}</div>
+                  <div style={{ ...LABEL, color: TYPE_COLORS[entity.type] }}>{entity.type.toUpperCase()}</div>
+                  {entity.note && <div style={NOTE}>{entity.note}</div>}
+                </div>
+                <span style={{ ...NAME, fontSize: 16, color: ORANGE, flexShrink: 0 }}>{entity.total_holdings.toLocaleString()}</span>
+              </li>
+            ))}
+          </ol>
+          {!all && holders.length > FIRST_SHOWN && (
+            <button type="button" onClick={() => setAll(true)} className="opens" style={{ ...OUTLINED, width: "100%", marginTop: 12 }}>SHOW ALL {holders.length}</button>
+          )}
+
+          <p style={{ ...NOTE, marginTop: 32 }}>
+            Public company data updates live via CoinGecko. Government, ETF, private company, and individual holdings are updated periodically.
+            Nakamoto Floors represent the estimated coins held in Satoshi's original wallets — untouched since the beginning. Numbers marked as estimated are based on the best publicly available data.
+          </p>
+        </>
+      )}
+    </Screen>
   );
 }
-
 
 /* ─── The Tower (Visual Map) ─── */
 
@@ -1277,260 +1203,132 @@ function TowerFire({ width }) {
   return <canvas ref={ref} aria-hidden="true" style={{ width: width || 110, height: 180, display: "block" }} />;
 }
 
+const TOTAL = 21000000;
+const NAKAMOTO = 1100000;
+const LOST_EST = 3700000;
+const TOWER_WIDTH = 110;
+const TOWER_HEIGHT = 640;
+const TOWER_COLS = 9;
+
+// The windows of one part of the tower. A window is dark, and now and then a whole floor, for the coins that are lost.
+function Windows({ height, lit, dark }) {
+  const rows = useMemo(() => {
+    let lastDark = -3;
+    return Array.from({ length: Math.min(Math.max(Math.floor(height / 7), 1), 55) }, (_, r) => {
+      const floorDark = r - lastDark >= 3 && Math.random() < 0.1;
+      if (floorDark) lastDark = r;
+      // How warm each light is, or null for a dark window
+      return Array.from({ length: TOWER_COLS }, () => (lit && !floorDark && Math.random() >= dark ? 0.4 + Math.random() * 0.6 : null));
+    });
+  }, [height, lit, dark]);
+  return (
+    <div style={{ position: "absolute", inset: 3, display: "flex", flexDirection: "column", justifyContent: "space-evenly", overflow: "hidden" }}>
+      {rows.map((row, r) => (
+        <div key={r} style={{ display: "flex", justifyContent: "space-evenly" }}>
+          {row.map((warmth, c) => (
+            <div key={c} style={{
+              width: 7, height: 4, borderRadius: 0.5,
+              background: warmth ? `rgba(247,${Math.floor(110 + warmth * 90)},${Math.floor(warmth * 50)},${0.35 + warmth * 0.5})` : "rgba(255,255,255,.015)",
+              boxShadow: warmth ? `0 0 ${2 + warmth * 3}px rgba(247,147,26,${0.1 + warmth * 0.25})` : "none",
+            }} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function TowerScreen({ onBack }) {
-  const [v, setV] = useState(false);
   const { companies, err, retry } = usePublicCompanies();
-  const loaded = companies || err;
 
-  useEffect(() => { setTimeout(() => setV(true), 50); }, []);
+  const held = (type) => KNOWN_ENTITIES.filter((e) => e.type === type).reduce((sum, e) => sum + e.total_holdings, 0);
+  const unbuilt = unbuiltFloors();
+  const governments = held("Government");
+  const etfs = held("ETF");
+  const privateCos = held("Private Company");
+  const publicCos = (companies || []).reduce((sum, c) => sum + (c.total_holdings || 0), 0);
+  const lights = TOTAL - unbuilt - NAKAMOTO - LOST_EST;
+  // Whoever is left
+  const believers = Math.max(lights - governments - etfs - privateCos - publicCos, 0);
 
-  const TOTAL = 21000000;
-  const UNBUILT = unbuiltFloors();
-  const NAKAMOTO = 1100000;
-  const LOST_EST = 3700000;
-  const govTotal = KNOWN_ENTITIES.filter(e => e.type === "Government").reduce((s, e) => s + e.total_holdings, 0);
-  const etfTotal = KNOWN_ENTITIES.filter(e => e.type === "ETF").reduce((s, e) => s + e.total_holdings, 0);
-  const privateTotal = KNOWN_ENTITIES.filter(e => e.type === "Private Company").reduce((s, e) => s + e.total_holdings, 0);
-  const publicCoTotal = (companies || []).reduce((s, c) => s + (c.total_holdings || 0), 0);
-  const knownLit = govTotal + etfTotal + privateTotal + publicCoTotal;
-  const believers = Math.max(TOTAL - UNBUILT - NAKAMOTO - LOST_EST - knownLit, 0);
-  const litTotal = knownLit + believers;
-  const darkRatio = LOST_EST / (TOTAL - UNBUILT - NAKAMOTO);
-
-  const segments = [
-    { label: "Unbuilt", amount: UNBUILT, lit: false, noWindows: true },
-    { label: "Private Companies", amount: privateTotal, color: "#ffb464", lit: true, desc: "Block.one, Tether, SpaceX, Cardone" },
-    { label: "Public Companies", amount: publicCoTotal, color: ORANGE, lit: true, desc: "Strategy, MARA, Metaplanet, Tesla & more" },
-    { label: "Governments", amount: govTotal, color: "#6ab4ff", lit: true, desc: "US, China, UK, Ukraine, Bhutan, El Salvador" },
-    { label: "ETFs", amount: etfTotal, color: "#50c878", lit: true, desc: "BlackRock, Fidelity, Grayscale, ARK, Bitwise" },
-    // Whoever is left. When the public companies can't be loaded, they're in here too, and it says so.
+  // From the top of the tower to the bottom
+  const parts = [
+    { label: "Nakamoto Floors", amount: NAKAMOTO, desc: "Sealed. Untouched since the beginning." },
     companies
-      ? { label: "\u20bfelievers", amount: believers, color: ORANGE, lit: true, desc: "Individuals, HODLers, and millions of quiet wallets. Lights on." }
-      : { label: "\u20bfelievers and Public Companies", amount: believers, color: ORANGE, lit: true, desc: "Counted together: the public companies can't be loaded right now." },
-    { label: "Nakamoto Floors", amount: NAKAMOTO, lit: false, noWindows: false, desc: "Sealed. Untouched since the beginning." },
-  ];
+      ? { label: "\u20bfelievers", amount: believers, color: ORANGE, desc: "Individuals, HODLers, and millions of quiet wallets. Lights on." }
+      : { label: "\u20bfelievers and Public Companies", amount: believers, color: ORANGE, desc: "Counted together: the public companies can't be loaded right now." },
+    { label: "ETFs", amount: etfs, color: TYPE_COLORS.ETF, desc: "BlackRock, Fidelity, Grayscale, ARK, Bitwise" },
+    { label: "Governments", amount: governments, color: TYPE_COLORS.Government, desc: "US, China, UK, Ukraine, Bhutan, El Salvador" },
+    { label: "Public Companies", amount: publicCos, color: ORANGE, desc: "Strategy, MARA, Metaplanet, Tesla & more" },
+    { label: "Private Companies", amount: privateCos, color: TYPE_COLORS["Private Company"], desc: "Block.one, Tether, SpaceX, Cardone" },
+    { label: "Unbuilt", amount: unbuilt },
+  ].filter((part) => part.amount > 0);
 
-  const fmt = (n) => n.toLocaleString();
-  const pct = (n) => ((n / TOTAL) * 100);
+  // Not to scale: the smallest parts are drawn tall enough to see
+  const tall = parts.map((part) => Math.max((part.amount / TOTAL) * TOWER_HEIGHT, 32));
+  const scale = TOWER_HEIGHT / tall.reduce((a, b) => a + b, 0);
 
-  const towerHeight = 640;
-  const towerWidth = 110;
-
-  const minSegHeight = 32;
-  const rawHeights = segments.map(s => (s.amount / TOTAL) * towerHeight);
-  const boosted = rawHeights.map((h, i) => segments[i].amount > 0 ? Math.max(h, minSegHeight) : 0);
-  const boostedTotal = boosted.reduce((a, b) => a + b, 0);
-  const scl = towerHeight / boostedTotal;
-  const segHeights = boosted.map(h => h * scl);
-
-  const WindowGrid = ({ height, lit, noWindows }) => {
-    if (height < 6 || noWindows) return null;
-    const rows = Math.max(Math.floor(height / 7), 1);
-    const cols = 9;
-    const darkRows = new Set();
-    if (lit) {
-      let lastDark = -3;
-      for (let r = 0; r < rows; r++) {
-        if (r - lastDark >= 3 && Math.random() < 0.1) { darkRows.add(r); lastDark = r; }
-      }
-    }
-    return (
-      <div style={{ position: "absolute", inset: 3, display: "flex", flexDirection: "column", justifyContent: "space-evenly", overflow: "hidden" }}>
-        {Array.from({ length: Math.min(rows, 55) }, (_, r) => {
-          const isFullDark = darkRows.has(r);
-          return (
-            <div key={r} style={{ display: "flex", justifyContent: "space-evenly" }}>
-              {Array.from({ length: cols }, (_, c) => {
-                const isLost = lit && !isFullDark && Math.random() < darkRatio;
-                const isLit = lit && !isFullDark && !isLost;
-                const warmth = 0.4 + Math.random() * 0.6;
-                return (
-                  <div key={c} style={{
-                    width: 7, height: 4, borderRadius: 0.5,
-                    background: isFullDark ? "rgba(255,255,255,0.01)"
-                      : isLit ? `rgba(247,${Math.floor(110 + warmth * 90)},${Math.floor(warmth * 50)},${0.35 + warmth * 0.5})`
-                      : lit ? "rgba(255,255,255,0.015)" : "rgba(255,255,255,0.01)",
-                    boxShadow: isLit ? `0 0 ${2 + warmth * 3}px rgba(247,147,26,${0.1 + warmth * 0.25})` : "none",
-                  }} />
-                );
-              })}
-            </div>
-          );
-        })}
-      </div>
-    );
-  };
-
-  const litPct = pct(litTotal).toFixed(1);
-  const darkPct = pct(LOST_EST + NAKAMOTO).toFixed(1);
+  const pct = (n) => (n / TOTAL) * 100;
 
   return (
-    <div style={{ minHeight: "100vh", background: "#030303", position: "relative", overflow: "hidden" }}>
-      <Noise o={0.03} />
-      <div style={{ position: "relative", zIndex: 2 }}>
-        <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 12 }}>
-          <button onClick={onBack} style={{ background: "rgba(0,0,0,.6)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.64)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
-          <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>/ THE HOTEL</span>
-        </div>
+    <Screen back="NEXUS" onBack={onBack} width={800} background="#030303" behind={null}>
+      <Heading title="The Hotel" line="Twenty-one million floors. See who left the lights on." />
 
-        <div style={{ textAlign: "center", padding: "20px 24px 24px" }}>
-          <h1 style={{ fontSize: "clamp(28px,5vw,42px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>The Hotel</h1>
-          <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic", maxWidth: 400, margin: "0 auto" }}>Twenty-one million floors. See who left the lights on.</p>
-          <p style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".06em", marginTop: 8 }}>Segments are representational and not drawn to exact proportional scale.</p>
-        </div>
-
-        {!loaded ? (
-          <div style={{ textAlign: "center", padding: "60px 24px" }}>
-            <div role="status" style={{ fontSize: 13, color: "rgba(247,147,26,.9)", fontFamily: "monospace", animation: "pulse 2s ease-in-out infinite" }}>Constructing the Hotel...</div>
+      {!companies && !err ? <Loading label="Constructing the Hotel" /> : (
+        <>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12, marginBottom: 32 }}>
+            <Stat label="LIGHTS ON" value={`${pct(lights).toFixed(1)}%`} />
+            <Stat label="LIGHTS OFF" value={`${pct(LOST_EST + NAKAMOTO).toFixed(1)}%`} color={BODY} />
+            <Stat label="UNBUILT" value={`${pct(unbuilt).toFixed(1)}%`} color={BODY} />
           </div>
-        ) : (
-          <div style={{ maxWidth: 500, margin: "0 auto", padding: "0 24px 60px" }}>
 
-            {/* Summary */}
-            <div style={{
-              display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 24,
-              opacity: v ? 1 : 0, transition: "opacity .8s ease .1s",
-            }}>
-              <div style={{ background: "rgba(247,147,26,0.06)", border: "1px solid rgba(247,147,26,0.12)", borderRadius: 8, padding: "14px 8px", textAlign: "center" }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: ORANGE, fontFamily: "'Georgia',serif" }}>{litPct}%</div>
-                <div style={{ fontSize: 8, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 4 }}>LIGHTS ON</div>
+          {err && <OutOfReach retry={retry}>The Ledger is beyond reach right now.</OutOfReach>}
+
+          {/* The tower beside what's in it, or above it on a phone */}
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 32 }}>
+            <div style={{ flex: "1 1 200px", display: "flex", flexDirection: "column", alignItems: "center" }}>
+              <div style={{ width: TOWER_WIDTH, height: 70, position: "relative", zIndex: 1 }}>
+                <div style={{ position: "absolute", bottom: 0, left: 0 }}><TowerFire width={TOWER_WIDTH} /></div>
               </div>
-              <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 8, padding: "14px 8px", textAlign: "center" }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: "rgba(255,255,255,.55)", fontFamily: "'Georgia',serif" }}>{darkPct}%</div>
-                <div style={{ fontSize: 8, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 4 }}>LIGHTS OFF</div>
-              </div>
-              <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 8, padding: "14px 8px", textAlign: "center" }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: "rgba(255,255,255,.55)", fontFamily: "'Georgia',serif" }}>{pct(UNBUILT).toFixed(1)}%</div>
-                <div style={{ fontSize: 8, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 4 }}>UNBUILT</div>
-              </div>
-            </div>
-
-            {/* The Hotel — clean tower, no side labels */}
-            <div style={{
-              opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(20px)",
-              transition: "all 1.2s cubic-bezier(.22,1,.36,1) .2s",
-              display: "flex", flexDirection: "column", alignItems: "center",
-            }}>
-              {/* Fire centered on roof */}
-              <div style={{ width: towerWidth, height: 70, marginBottom: 0, position: "relative", zIndex: 1, overflow: "visible" }}>
-                <div style={{ position: "absolute", bottom: 0, left: 0 }}>
-                  <TowerFire width={towerWidth} />
-                </div>
-              </div>
-
-              {/* Hotel Building */}
-              <div style={{
-                width: towerWidth, height: towerHeight,
-                display: "flex", flexDirection: "column",
-                borderRadius: "3px 3px 0 0",
-                overflow: "hidden",
-                border: "1px solid rgba(255,255,255,0.08)",
-                boxShadow: "0 0 80px rgba(247,147,26,0.05), 0 4px 30px rgba(0,0,0,0.5)",
-                position: "relative",
-              }}>
-                {[...segments].reverse().map((seg, i) => {
-                  const h = segHeights[segments.length - 1 - i];
-                  const isUnbuilt = seg.label === "Unbuilt";
-                  return (
-                    <div key={seg.label} style={{
-                      height: h, position: "relative", flexShrink: 0,
-                      background: isUnbuilt
-                        ? "repeating-linear-gradient(45deg, #050505, #050505 3px, #080808 3px, #080808 6px)"
-                        : seg.lit ? "rgba(10,8,5,0.97)" : "rgba(4,4,4,0.99)",
-                      borderBottom: "1px solid rgba(255,255,255,0.02)",
-                      overflow: "hidden",
-                    }}>
-                      <WindowGrid height={h} lit={seg.lit} noWindows={seg.noWindows} />
-                      {isUnbuilt && h >= 16 && (
-                        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                          <span style={{ fontSize: 7, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".15em" }}>UNBUILT</span>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Ground */}
-              <div style={{ width: towerWidth, height: 3, background: "rgba(255,255,255,0.06)", borderRadius: "0 0 2px 2px" }} />
-            </div>
-
-            {/* Dark windows note */}
-            <div style={{
-              marginTop: 16, padding: "10px 16px", textAlign: "center",
-              background: "rgba(255,255,255,0.015)", border: "1px solid rgba(255,255,255,0.04)", borderRadius: 8,
-              opacity: v ? 1 : 0, transition: "opacity .8s ease .6s",
-            }}>
-              <p style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", margin: 0, lineHeight: 1.7 }}>
-                Dark windows & blacked-out floors = ~{fmt(LOST_EST)} lost coins scattered throughout
-              </p>
-            </div>
-
-            {err && <OutOfReach retry={retry}>The Ledger is beyond reach right now.</OutOfReach>}
-
-            {/* Breakdown */}
-            <div style={{ marginTop: 28 }}>
-              <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".12em", marginBottom: 14, textAlign: "center" }}>BREAKDOWN</div>
-              {segments.filter(s => s.amount > 0).map((seg, i) => {
-                const barWidth = Math.max(pct(seg.amount), 0.3);
-                return (
-                  <div key={seg.label} style={{
-                    marginBottom: 8,
-                    opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(10px)",
-                    transition: `all .5s cubic-bezier(.22,1,.36,1) ${0.7 + i * 0.06}s`,
+              <div style={{ width: TOWER_WIDTH, height: TOWER_HEIGHT, borderRadius: "3px 3px 0 0", overflow: "hidden", border: "1px solid rgba(255,255,255,.08)", boxShadow: "0 0 80px rgba(247,147,26,.05), 0 4px 30px rgba(0,0,0,.5)" }}>
+                {parts.map((part, i) => (
+                  <div key={part.label} style={{
+                    height: tall[i] * scale, position: "relative", overflow: "hidden", borderBottom: "1px solid rgba(255,255,255,.02)",
+                    background: part.label === "Unbuilt" ? "repeating-linear-gradient(45deg, #050505, #050505 3px, #080808 3px, #080808 6px)" : part.color ? "rgba(10,8,5,.97)" : "rgba(4,4,4,.99)",
                   }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 4 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <div style={{
-                          width: 8, height: 8, borderRadius: 2, flexShrink: 0,
-                          background: seg.lit ? (seg.color || ORANGE) : "rgba(255,255,255,0.06)",
-                          boxShadow: seg.lit ? `0 0 4px ${(seg.color || ORANGE)}44` : "none",
-                        }} />
-                        <span style={{
-                          fontSize: 11, fontWeight: 600, fontFamily: "'Georgia',serif",
-                          color: seg.lit ? "#fff" : "rgba(255,255,255,.55)",
-                        }}>{seg.label}</span>
-                        {seg.lit && <span style={{ fontSize: 8, opacity: 0.4 }}>💡</span>}
-                      </div>
-                      <span style={{
-                        fontSize: 11, fontFamily: "monospace", fontWeight: 700,
-                        color: seg.lit ? (seg.color || ORANGE) : "rgba(255,255,255,.55)",
-                      }}>{fmt(seg.amount)}</span>
-                    </div>
-                    <div style={{ height: 4, background: "rgba(255,255,255,0.03)", borderRadius: 2, overflow: "hidden", marginBottom: 2 }}>
-                      <div style={{
-                        height: "100%", width: `${barWidth}%`,
-                        background: seg.lit ? (seg.color || ORANGE) : "rgba(255,255,255,0.04)",
-                        borderRadius: 2, transition: "width 1.2s ease",
-                        boxShadow: seg.lit ? `0 0 6px ${(seg.color || ORANGE)}33` : "none",
-                      }} />
-                    </div>
-                    {seg.desc && <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>{seg.desc}</div>}
+                    {part.label === "Unbuilt"
+                      ? <div style={{ ...LABEL, height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>UNBUILT</div>
+                      : <Windows height={tall[i] * scale} lit={Boolean(part.color)} dark={LOST_EST / (TOTAL - unbuilt - NAKAMOTO)} />}
                   </div>
-                );
-              })}
+                ))}
+              </div>
+              <div style={{ width: TOWER_WIDTH, height: 3, background: "rgba(255,255,255,.06)", borderRadius: "0 0 2px 2px" }} />
+              <p style={{ ...NOTE, marginTop: 12 }}>Not drawn to scale.</p>
             </div>
 
-            {/* The Insight */}
-            <div style={{
-              marginTop: 28, padding: "20px 18px",
-              background: "rgba(0,0,0,0.4)", borderLeft: "2px solid rgba(247,147,26,0.2)",
-              borderRadius: "0 8px 8px 0",
-              opacity: v ? 1 : 0, transition: "opacity 1s ease 1s",
-            }}>
-              <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", lineHeight: 1.8, margin: 0, fontStyle: "italic" }}>
-                Look at the Hotel. Most of the lights are on. Millions of {"\u20bf"}elievers checked in quietly — no announcements, no press releases, no SEC filings. They just hold their keys and keep the lights burning. The dark windows and blacked-out floors belong to the lost — coins that will never move again. At the very top, the Nakamoto Floors sit sealed and silent. At the bottom, the foundation is still being poured. The Hotel won't be finished until 2140.
-              </p>
-            </div>
-
-            <div style={{ textAlign: "center", marginTop: 20, opacity: v ? 1 : 0, transition: "opacity 1s ease 1.2s" }}>
-              <p style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".08em" }}>PUBLIC COMPANY DATA LIVE VIA COINGECKO · OTHER DATA UPDATED PERIODICALLY</p>
-            </div>
+            <ul style={{ flex: "1 1 440px", minWidth: 0, listStyle: "none" }}>
+              {[...parts, { label: "Lost floors", amount: LOST_EST, about: true, desc: "Dark windows and blacked-out floors: lost coins scattered throughout" }].map(({ label, amount, color, about, desc }) => (
+                <li key={label} style={{ padding: "12px 0", borderTop: "1px solid rgba(255,255,255,.08)" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+                    <span style={{ ...NAME, fontSize: 16 }}>{label}</span>
+                    <span style={{ ...NAME, fontSize: 16, color: color || BODY }}>{about && "~"}{amount.toLocaleString()}</span>
+                  </div>
+                  <div aria-hidden="true" style={{ height: 4, background: "rgba(255,255,255,.05)", borderRadius: 2, margin: "8px 0" }}>
+                    <div style={{ height: "100%", width: `${Math.max(pct(amount), 0.5)}%`, background: color || "rgba(255,255,255,.3)", borderRadius: 2 }} />
+                  </div>
+                  {desc && <div style={NOTE}>{desc}</div>}
+                </li>
+              ))}
+            </ul>
           </div>
-        )}
-      </div>
-      <Support />
-    </div>
+
+          <p style={{ ...STORY, fontStyle: "italic", marginTop: 32, padding: 20, background: "rgba(0,0,0,.4)", borderLeft: "2px solid rgba(247,147,26,.2)", borderRadius: "0 8px 8px 0" }}>
+            Look at the Hotel. Most of the lights are on. Millions of {"\u20bf"}elievers checked in quietly — no announcements, no press releases, no SEC filings. They just hold their keys and keep the lights burning. The dark windows and blacked-out floors belong to the lost — coins that will never move again. At the very top, the Nakamoto Floors sit sealed and silent. At the bottom, the foundation is still being poured. The Hotel won't be finished until 2140.
+          </p>
+          <p style={{ ...NOTE, textAlign: "center", marginTop: 24 }}>Public company data live via CoinGecko. Other data updated periodically.</p>
+        </>
+      )}
+    </Screen>
   );
 }
 
