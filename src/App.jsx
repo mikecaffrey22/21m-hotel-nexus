@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
 import { accountPageUrl, HUB_URL, sharedAccountEmail } from "./mcAccount.js";
 import { inLang, useAddress } from "./address.js";
 import { FICTION_NOTE, floorPath, talePath } from "./pages.js";
@@ -893,342 +893,178 @@ const FLOOR_TIERS = [
   },
 ];
 
+const ALL_SATS = 2100000000000000;
+const SATS_PER_FLOOR = 100000000;
+
 function FindFloorScreen({ onBack }) {
-  const [v, setV] = useState(false);
   const [mode, setMode] = useState("sats"); // "sats" or "wallet"
   const [input, setInput] = useState("");
-  const [address, setAddress] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
-  const [showResult, setShowResult] = useState(false);
   const [err, setErr] = useState("");
   const resultRef = useRef(null);
 
-  useEffect(() => { setTimeout(() => setV(true), 50); }, []);
-
   useEffect(() => {
-    if (showResult && resultRef.current) {
-      setTimeout(() => {
-        resultRef.current?.focus({ preventScroll: true });
-        resultRef.current?.scrollIntoView({ behavior: holdStill() ? "auto" : "smooth", block: "start" });
-      }, 100);
-    }
-  }, [showResult]);
+    if (!result) return;
+    resultRef.current.focus({ preventScroll: true });
+    resultRef.current.scrollIntoView({ behavior: holdStill() ? "auto" : "smooth", block: "start" });
+  }, [result]);
 
-  const handleCheckIn = () => {
-    const sats = parseInt(input.replace(/,/g, ""), 10);
-    if (isNaN(sats) || sats < 0) return;
-    const tier = FLOOR_TIERS.find(t => sats <= t.max);
-    if (tier) {
-      setResult({ sats, tier, address: null });
-      setShowResult(true);
-      setErr("");
-    }
+  const reset = (to = mode) => {
+    setMode(to);
+    setInput("");
+    setResult(null);
+    setErr("");
   };
 
-  const handleWalletLookup = async () => {
-    const addr = address.trim();
-    if (!addr) return;
-    setErr("");
-    setResult(null);
-    setShowResult(false);
+  const show = (sats, address = null) => setResult({ sats, address, tier: FLOOR_TIERS.find((t) => sats <= t.max) });
+
+  const checkIn = () => {
+    const sats = parseInt(input.replace(/,/g, ""), 10);
+    if (isNaN(sats)) return setErr("Enter your sats first.");
+    if (sats > ALL_SATS) return setErr(`There are only ${ALL_SATS.toLocaleString()} sats.`);
+    show(sats);
+  };
+
+  const checkLedger = async () => {
+    const address = input.trim();
+    if (!address) return setErr("Paste your public address first.");
     setLoading(true);
     try {
-      const res = await fetch(`https://mempool.space/api/address/${addr}`);
-      if (!res.ok) throw new Error("Not found");
-      const data = await res.json();
-      const funded = (data.chain_stats?.funded_txo_sum || 0);
-      const spent = (data.chain_stats?.spent_txo_sum || 0);
-      const sats = funded - spent;
-      const tier = FLOOR_TIERS.find(t => sats <= t.max);
-      if (tier) {
-        setResult({ sats, tier, address: addr });
-        setShowResult(true);
-      }
-    } catch (e) {
+      const data = await getJson(`https://mempool.space/api/address/${address}`);
+      show((data.chain_stats?.funded_txo_sum || 0) - (data.chain_stats?.spent_txo_sum || 0), address);
+    } catch {
       setErr("Could not find that address. Make sure it's a valid public Bitcoin address.");
     }
     setLoading(false);
   };
 
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter") {
-      if (mode === "sats") handleCheckIn();
-      else handleWalletLookup();
-    }
-  };
-
-  const fmt = (n) => n.toLocaleString();
-
-  const btcEquiv = (sats) => {
-    if (sats >= 100000000) return (sats / 100000000).toFixed(4) + " BTC";
-    if (sats >= 1000000) return (sats / 1000000).toFixed(1) + "M sats";
-    if (sats >= 1000) return (sats / 1000).toFixed(1) + "K sats";
-    return sats + " sats";
-  };
-
-  const reset = () => {
-    setResult(null);
-    setShowResult(false);
-    setInput("");
-    setAddress("");
+  const onSubmit = (e) => {
+    e.preventDefault();
     setErr("");
+    setResult(null);
+    if (mode === "sats") checkIn();
+    else checkLedger();
   };
 
-  const tabStyle = (active) => ({
-    flex: 1, padding: "10px 12px", background: active ? "rgba(247,147,26,0.12)" : "rgba(255,255,255,0.02)",
-    border: "1px solid", borderColor: active ? "rgba(247,147,26,0.3)" : "rgba(255,255,255,0.06)",
-    borderRadius: 6, color: active ? ORANGE : "rgba(255,255,255,.6)", fontSize: 11, fontWeight: 600,
-    fontFamily: "monospace", letterSpacing: ".08em", cursor: "pointer", textAlign: "center",
-  });
+  const tab = (id, label) => (
+    <button type="button" aria-pressed={mode === id} disabled={loading} onClick={() => reset(id)} className="opens" style={{
+      ...LABEL, flex: 1, minHeight: 44, padding: "0 8px", borderRadius: 8, fontWeight: 700, cursor: "pointer",
+      background: mode === id ? "rgba(247,147,26,.12)" : "none", border: `1px solid ${mode === id ? "rgba(247,147,26,.6)" : "rgba(255,255,255,.2)"}`, color: mode === id ? ORANGE : QUIET,
+    }}>{label}</button>
+  );
 
   return (
-    <div style={{ minHeight: "100vh", background: DARK, position: "relative", overflow: "hidden" }}>
-      <Embers /><Noise /><Glow h={300} o={0.06} />
+    <Screen back="NEXUS" onBack={onBack} width={488}>
+      <Heading icon="🗝️" title="Find Your Floor" line="The Hotel knows where you belong. Check in below." />
 
-      <div style={{ position: "relative", zIndex: 2 }}>
-        <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 12 }}>
-          <button onClick={onBack} style={{ background: "rgba(0,0,0,.4)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, color: "rgba(255,255,255,.64)", padding: "6px 14px", cursor: "pointer", fontSize: 12, fontFamily: "monospace" }}>← NEXUS</button>
-          <span style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>/ FIND YOUR FLOOR</span>
-        </div>
-
-        <div style={{ textAlign: "center", padding: "40px 24px 32px" }}>
-          <div aria-hidden="true" style={{ fontSize: 48, marginBottom: 16 }}>🗝</div>
-          <h1 style={{ fontSize: "clamp(28px,5vw,42px)", fontWeight: 800, color: "#fff", fontFamily: "'Georgia',serif", margin: "0 0 8px" }}>Find Your Floor</h1>
-          <p style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "'Georgia',serif", fontStyle: "italic", maxWidth: 400, margin: "0 auto" }}>The Hotel knows where you belong. Check in below.</p>
-        </div>
-
-        <div style={{
-          maxWidth: 420, margin: "0 auto", padding: "0 24px",
-          opacity: v ? 1 : 0, transform: v ? "translateY(0)" : "translateY(20px)",
-          transition: "all .6s cubic-bezier(.22,1,.36,1) .1s",
-        }}>
-          {/* Mode Toggle */}
-          <div role="group" aria-label="How to check in" style={{ display: "flex", gap: 8, marginBottom: 20 }}>
-            <button type="button" aria-pressed={mode === "sats"} onClick={() => { setMode("sats"); reset(); }} style={tabStyle(mode === "sats")}>I KNOW MY SATS</button>
-            <button type="button" aria-pressed={mode === "wallet"} onClick={() => { setMode("wallet"); reset(); }} style={tabStyle(mode === "wallet")}>CHECK THE LEDGER</button>
-          </div>
-
-          {mode === "sats" && (
-            <>
-              <div style={{ marginBottom: 16 }}>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  aria-label="Your sats"
-                  placeholder="Enter your sats..."
-                  value={input}
-                  onChange={(e) => setInput(e.target.value.replace(/[^0-9,]/g, ""))}
-                  onKeyDown={handleKeyDown}
-                  style={{
-                    width: "100%", padding: "16px 20px", background: "rgba(255,255,255,0.04)",
-                    border: "1px solid rgba(247,147,26,0.6)", borderRadius: 8, color: "#fff",
-                    fontSize: 20, fontFamily: "'Georgia',serif", fontWeight: 700,
-                    boxSizing: "border-box", textAlign: "center", letterSpacing: "0.02em",
-                  }}
-                />
-              </div>
-              <button onClick={handleCheckIn} style={{
-                width: "100%", padding: "14px 24px", background: ORANGE, border: "none",
-                borderRadius: 8, color: DARK, fontSize: 14, fontWeight: 700, fontFamily: "monospace",
-                letterSpacing: ".08em", cursor: "pointer",
-              }}>CHECK IN</button>
-              <p style={{ fontSize: 11, color: "rgba(255,255,255,.55)", fontFamily: "monospace", textAlign: "center", marginTop: 12 }}>1 BTC = 100,000,000 sats</p>
-            </>
-          )}
-
-          {mode === "wallet" && (
-            <>
-              <div style={{ marginBottom: 16 }}>
-                <input
-                  type="text"
-                  aria-label="Your public Bitcoin address"
-                  placeholder="Paste your public address..."
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  style={{
-                    width: "100%", padding: "14px 16px", background: "rgba(255,255,255,0.04)",
-                    border: "1px solid rgba(247,147,26,0.6)", borderRadius: 8, color: "#fff",
-                    fontSize: 13, fontFamily: "monospace",
-                    boxSizing: "border-box", wordBreak: "break-all",
-                  }}
-                />
-              </div>
-              <button onClick={handleWalletLookup} disabled={loading} style={{
-                width: "100%", padding: "14px 24px", background: loading ? "rgba(247,147,26,0.5)" : ORANGE,
-                border: "none", borderRadius: 8, color: DARK, fontSize: 14, fontWeight: 700,
-                fontFamily: "monospace", letterSpacing: ".08em", cursor: loading ? "wait" : "pointer",
-              }}>{loading ? "CHECKING THE LEDGER..." : "CHECK THE LEDGER"}</button>
-              <p style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", textAlign: "center", marginTop: 12, lineHeight: 1.6 }}>Your public address only. Your keys stay yours. The Ledger never asks for permission — it only tells the truth.</p>
-            </>
-          )}
-
-          {err && (
-            <div role="alert" style={{ marginTop: 16, padding: "14px 18px", background: "rgba(255,80,80,0.08)", border: "1px solid rgba(255,80,80,0.2)", borderRadius: 8, textAlign: "center" }}>
-              <p style={{ fontSize: 12, color: "#ffb0b0", fontFamily: "monospace", margin: 0 }}>{err}</p>
-            </div>
-          )}
-        </div>
-
-        {showResult && result && (
-          <div ref={resultRef} tabIndex={-1} role="group" aria-label="Your floor" style={{ outline: "none",
-            maxWidth: 420, margin: "32px auto 0", padding: "0 24px 60px",
-            animation: "floorFadeIn 0.6s ease",
-          }}>
-            <style>{`@keyframes floorFadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}`}</style>
-
-            {/* Ledger confirmation for wallet mode */}
-            {result.address && (
-              <div style={{
-                background: "rgba(247,147,26,0.06)", border: "1px solid rgba(247,147,26,0.15)",
-                borderRadius: 10, padding: "24px 24px", textAlign: "center", marginBottom: 14,
-              }}>
-                <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".12em", marginBottom: 10 }}>THE LEDGER SAYS</div>
-                <div style={{ fontSize: "clamp(28px,6vw,42px)", fontWeight: 800, color: ORANGE, fontFamily: "'Georgia',serif" }}>{fmt(result.sats)}</div>
-                <div style={{ fontSize: 13, color: "rgba(255,255,255,.6)", fontFamily: "monospace", marginTop: 4 }}>{btcEquiv(result.sats)}</div>
-              </div>
-            )}
-
-            {/* Your Position */}
-            <div style={{
-              background: `rgba(${result.tier.color === ORANGE ? "247,147,26" : "255,255,255"},0.04)`,
-              border: `1px solid ${result.tier.color}44`,
-              borderRadius: 10, padding: "32px 24px", textAlign: "center", marginBottom: 16,
-            }}>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace", letterSpacing: ".12em", marginBottom: 12 }}>YOUR POSITION IN THE HOTEL</div>
-              <div style={{ fontSize: "clamp(28px,6vw,42px)", fontWeight: 800, color: result.tier.color, fontFamily: "'Georgia',serif", marginBottom: 4 }}>{result.tier.floor}</div>
-              <div style={{ fontSize: 14, color: "rgba(255,255,255,.64)", fontFamily: "'Georgia',serif", fontStyle: "italic" }}>{result.tier.zone}</div>
-            </div>
-
-            {/* Floor Registry — Phase 2 */}
-            {(() => {
-              const satsPerFloor = 100000000;
-              const totalFloors = result.sats / satsPerFloor;
-              const fullFloors = Math.floor(totalFloors);
-              const partialPct = (Math.floor((result.sats % satsPerFloor) / 10000) / 100).toFixed(2);
-              const pctOfHotel = ((result.sats / 2100000000000000) * 100);
-              const pctDisplay = pctOfHotel < 0.000001 ? "< 0.000001%" : pctOfHotel < 0.01 ? pctOfHotel.toFixed(6) + "%" : pctOfHotel.toFixed(4) + "%";
-
-              return (
-                <div style={{
-                  background: "rgba(247,147,26,0.04)", border: "1px solid rgba(247,147,26,0.12)",
-                  borderRadius: 10, padding: "24px 20px", marginBottom: 16,
-                }}>
-                  <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".12em", marginBottom: 14, textAlign: "center" }}>FLOOR REGISTRY</div>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                    <div style={{ background: "rgba(0,0,0,0.2)", borderRadius: 8, padding: "14px 12px", textAlign: "center" }}>
-                      <div style={{ fontSize: 20, fontWeight: 800, color: ORANGE, fontFamily: "'Georgia',serif" }}>
-                        {fullFloors > 0 ? fmt(fullFloors) : "0"}
-                      </div>
-                      <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 4 }}>
-                        {fullFloors === 1 ? "FULL FLOOR" : "FULL FLOORS"}
-                      </div>
-                    </div>
-                    <div style={{ background: "rgba(0,0,0,0.2)", borderRadius: 8, padding: "14px 12px", textAlign: "center" }}>
-                      <div style={{ fontSize: 20, fontWeight: 800, color: fullFloors > 0 ? ORANGE : result.tier.color, fontFamily: "'Georgia',serif" }}>
-                        {result.sats > 0 && result.sats < 10000 ? "< 0.01%" : partialPct + "%"}
-                      </div>
-                      <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".08em", marginTop: 4 }}>
-                        {fullFloors > 0 ? "OF NEXT FLOOR" : "OF ONE FLOOR"}
-                      </div>
-                    </div>
-                  </div>
-                  <div style={{ marginTop: 12, textAlign: "center" }}>
-                    <div style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontFamily: "monospace" }}>
-                      {fmt(result.sats)} sats = {totalFloors >= 1 ? totalFloors.toFixed(4) : totalFloors >= 0.0001 ? totalFloors.toFixed(6) : totalFloors.toExponential(2)} floors
-                    </div>
-                    <div style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", marginTop: 4 }}>
-                      You own {pctDisplay} of the entire Hotel
-                    </div>
-                  </div>
-                  <div style={{ marginTop: 14, padding: "10px 14px", background: "rgba(0,0,0,0.2)", borderRadius: 6 }}>
-                    <div style={{ fontSize: 10, color: "rgba(255,255,255,.55)", fontFamily: "monospace", lineHeight: 1.7, textAlign: "center" }}>
-                      1 floor = 100,000,000 sats = 1 BTC
-                      <br />
-                      The Hotel has 21,000,000 floors. Every sat is space.
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* Stats Row (manual mode only) */}
-            {!result.address && (
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
-                <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 8, padding: "16px 12px", textAlign: "center" }}>
-                  <div style={{ fontSize: 18, fontWeight: 700, color: ORANGE, fontFamily: "'Georgia',serif" }}>{fmt(result.sats)}</div>
-                  <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".1em", marginTop: 4 }}>YOUR SATS</div>
-                </div>
-                <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 8, padding: "16px 12px", textAlign: "center" }}>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: result.tier.color, fontFamily: "'Georgia',serif" }}>{result.tier.zone}</div>
-                  <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".1em", marginTop: 4 }}>YOUR ZONE</div>
-                </div>
-              </div>
-            )}
-
-            {/* Description */}
-            <div style={{
-              background: "rgba(0,0,0,0.3)", borderLeft: `2px solid ${result.tier.color}44`,
-              padding: "20px 20px", borderRadius: "0 8px 8px 0", marginBottom: 16,
-            }}>
-              <p style={{ fontSize: 14, color: "rgba(255,255,255,.7)", fontFamily: "'Georgia',serif", lineHeight: 1.8, margin: 0 }}>{result.tier.desc}</p>
-            </div>
-
-            {/* Vertical Position Bar */}
-            <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 10, padding: "20px 24px", marginBottom: 16 }}>
-              <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".1em", marginBottom: 12, textAlign: "center" }}>YOUR POSITION</div>
-              <div style={{ position: "relative", height: 200, background: "rgba(255,255,255,0.02)", borderRadius: 6, overflow: "hidden" }}>
-                <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, #1a2a4a, #2a3a5a, #4a5a3a, #6a5a2a, #8a4a1a, #aa3a0a, #F7931A)", opacity: 0.15 }} />
-                <div style={{ position: "absolute", top: 4, left: 0, right: 0, textAlign: "center", fontSize: 8, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>SUMMIT</div>
-                <div style={{ position: "absolute", bottom: 4, left: 0, right: 0, textAlign: "center", fontSize: 8, color: "rgba(255,255,255,.55)", fontFamily: "monospace" }}>FLOOR 1</div>
-                {(() => {
-                  const logSats = result.sats > 0 ? Math.log10(result.sats) : 0;
-                  const maxLog = Math.log10(2100000000000000);
-                  const pct = Math.min(Math.max((logSats / maxLog) * 100, 2), 98);
-                  return (
-                    <div style={{
-                      position: "absolute", left: 12, right: 12,
-                      bottom: `${pct}%`, transform: "translateY(50%)",
-                      display: "flex", alignItems: "center", gap: 8,
-                    }}>
-                      <div style={{ flex: 1, height: 2, background: result.tier.color, borderRadius: 1, boxShadow: `0 0 8px ${result.tier.color}66` }} />
-                      <div style={{
-                        padding: "3px 8px", background: result.tier.color,
-                        borderRadius: 4, fontSize: 9, fontWeight: 700, color: DARK,
-                        fontFamily: "monospace", whiteSpace: "nowrap",
-                      }}>YOU — {btcEquiv(result.sats)}</div>
-                      <div style={{ flex: 1, height: 2, background: result.tier.color, borderRadius: 1, boxShadow: `0 0 8px ${result.tier.color}66` }} />
-                    </div>
-                  );
-                })()}
-              </div>
-            </div>
-
-            {/* Verified Address (wallet mode only) */}
-            {result.address && (
-              <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 8, padding: "14px 16px", textAlign: "center", marginBottom: 14 }}>
-                <div style={{ fontSize: 9, color: "rgba(255,255,255,.55)", fontFamily: "monospace", letterSpacing: ".1em", marginBottom: 6 }}>VERIFIED ADDRESS</div>
-                <div style={{ fontSize: 10, color: "rgba(255,255,255,.6)", fontFamily: "monospace", wordBreak: "break-all", lineHeight: 1.6 }}>{result.address}</div>
-              </div>
-            )}
-
-            {/* Try Again */}
-            <button onClick={reset} style={{
-              width: "100%", padding: "12px 24px", background: "none",
-              border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8,
-              color: "rgba(255,255,255,.6)", fontSize: 12, fontFamily: "monospace",
-              letterSpacing: ".1em", cursor: "pointer",
-            }}>
-              CHECK IN AGAIN
-            </button>
-          </div>
-        )}
+      <div role="group" aria-label="How to check in" style={{ display: "flex", gap: 8, marginBottom: 20 }}>
+        {tab("sats", "I KNOW MY SATS")}
+        {tab("wallet", "CHECK THE LEDGER")}
       </div>
-      <Support />
-    </div>
+
+      <form onSubmit={onSubmit}>
+        {mode === "sats" ? (
+          <input key="sats" type="text" inputMode="numeric" autoComplete="off" aria-label="Your sats" placeholder="Enter your sats..." value={input}
+            onChange={(e) => { setInput(e.target.value.replace(/[^0-9,]/g, "")); setErr(""); }}
+            style={{ ...INPUT, minHeight: 60, border: "1px solid rgba(247,147,26,.6)", fontSize: 20, fontFamily: SERIF, fontWeight: 700, textAlign: "center" }} />
+        ) : (
+          <input key="wallet" type="text" autoComplete="off" spellCheck={false} aria-label="Your public Bitcoin address" placeholder="Paste your public address..." value={input}
+            onChange={(e) => { setInput(e.target.value); setErr(""); }}
+            style={{ ...INPUT, minHeight: 60, border: "1px solid rgba(247,147,26,.6)" }} />
+        )}
+        {err && <p role="alert" style={{ ...NOTE, fontSize: 14, color: "#ffb0b0", textAlign: "center", marginTop: 12 }}>{err}</p>}
+        <button type="submit" disabled={loading} className="opens" style={{ ...FILLED, width: "100%", minHeight: 48, marginTop: 12, opacity: loading ? 0.6 : 1, cursor: loading ? "wait" : "pointer" }}>
+          {mode === "sats" ? "CHECK IN" : loading ? "CHECKING THE LEDGER..." : "CHECK THE LEDGER"}
+        </button>
+      </form>
+      <p style={{ ...NOTE, textAlign: "center", marginTop: 12 }}>
+        {mode === "sats" ? "1 BTC = 100,000,000 sats" : "Your public address only. Your keys stay yours. The Ledger never asks for permission — it only tells the truth."}
+      </p>
+
+      {result && <YourFloor ref={resultRef} {...result} onAgain={() => reset()} />}
+    </Screen>
   );
 }
+
+const btcEquiv = (sats) => {
+  if (sats >= SATS_PER_FLOOR) return (sats / SATS_PER_FLOOR).toFixed(4) + " BTC";
+  if (sats >= 1000000) return (sats / 1000000).toFixed(1) + "M sats";
+  if (sats >= 1000) return (sats / 1000).toFixed(1) + "K sats";
+  return sats + " sats";
+};
+
+const YourFloor = forwardRef(function YourFloor({ sats, address, tier, onAgain }, ref) {
+  const floors = sats / SATS_PER_FLOOR;
+  const fullFloors = Math.floor(floors);
+  // Rounded down: 99.999% of a floor isn't all of it
+  const partOfFloor = sats > 0 && sats < 10000 ? "< 0.01%" : (Math.floor((sats % SATS_PER_FLOOR) / 10000) / 100).toFixed(2) + "%";
+  const pctOfHotel = (sats / ALL_SATS) * 100;
+  const pctDisplay = pctOfHotel < 0.000001 ? "< 0.000001%" : pctOfHotel.toFixed(pctOfHotel < 0.01 ? 6 : 4) + "%";
+  const height = sats > 0 ? (Math.log10(sats) / Math.log10(ALL_SATS)) * 100 : 0;
+  const line = <div style={{ flex: 1, height: 2, background: tier.color, boxShadow: `0 0 8px ${tier.color}66` }} />;
+
+  return (
+    <div ref={ref} tabIndex={-1} role="group" aria-label="Your floor" className="arrive" style={{ outline: "none", display: "grid", gap: 12, marginTop: 32, scrollMarginTop: 16 }}>
+      {address && (
+        <div style={{ ...WARM, padding: 24, textAlign: "center" }}>
+          <div style={LABEL}>THE LEDGER SAYS</div>
+          <div style={{ ...TITLE, color: ORANGE, margin: "8px 0 4px" }}>{sats.toLocaleString()}</div>
+          <div style={{ ...NOTE, fontSize: 14 }}>{btcEquiv(sats)}</div>
+        </div>
+      )}
+
+      <div style={{ ...CARD, border: `1px solid ${tier.color}66`, padding: "24px 20px", textAlign: "center" }}>
+        <div style={LABEL}>YOUR POSITION IN THE HOTEL</div>
+        <h2 style={{ ...TITLE, color: tier.color, margin: "8px 0 4px" }}>{tier.floor}</h2>
+        <p style={{ ...LINE, fontSize: 16 }}>{tier.zone}</p>
+      </div>
+
+      <p style={{ ...STORY, padding: 20, background: "rgba(0,0,0,.3)", borderLeft: `2px solid ${tier.color}44`, borderRadius: "0 8px 8px 0" }}>{tier.desc}</p>
+
+      <div style={{ ...WARM, padding: 20, textAlign: "center" }}>
+        <div style={{ ...LABEL, marginBottom: 12 }}>FLOOR REGISTRY</div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <Stat label={fullFloors === 1 ? "FULL FLOOR" : "FULL FLOORS"} value={fullFloors.toLocaleString()} />
+          <Stat label={fullFloors > 0 ? "OF NEXT FLOOR" : "OF ONE FLOOR"} value={partOfFloor} color={fullFloors > 0 ? ORANGE : tier.color} />
+        </div>
+        <p style={{ ...NOTE, marginTop: 12 }}>{sats.toLocaleString()} sats = {floors >= 1 ? floors.toFixed(4) : floors >= 0.0001 ? floors.toFixed(6) : floors.toExponential(2)} floors</p>
+        <p style={NOTE}>You own {pctDisplay} of the entire Hotel</p>
+        <p style={{ ...NOTE, marginTop: 12 }}>1 floor = 100,000,000 sats = 1 BTC<br />The Hotel has 21,000,000 floors. Every sat is space.</p>
+      </div>
+
+      {!address && (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <Stat label="YOUR SATS" value={sats.toLocaleString()} />
+          <Stat label="YOUR ZONE" value={tier.zone} color={tier.color} />
+        </div>
+      )}
+
+      <div style={{ ...CARD, padding: 20, textAlign: "center" }}>
+        <div style={LABEL}>YOUR POSITION</div>
+        <div style={{ ...LABEL, marginTop: 12 }}>SUMMIT</div>
+        <div style={{ position: "relative", height: 180, margin: "4px 0", background: "linear-gradient(to top, #1a2a4a, #2a3a5a, #4a5a3a, #6a5a2a, #8a4a1a, #aa3a0a, #F7931A)", borderRadius: 8 }}>
+          <div style={{ position: "absolute", inset: 0, background: "rgba(10,10,10,.82)", borderRadius: 8 }} />
+          <div style={{ position: "absolute", left: 12, right: 12, bottom: `${Math.min(Math.max(height, 8), 92)}%`, transform: "translateY(50%)", display: "flex", alignItems: "center", gap: 8 }}>
+            {line}
+            <div style={{ padding: "2px 8px", background: tier.color, borderRadius: 4, fontSize: 12, fontWeight: 700, color: DARK, fontFamily: MONO, whiteSpace: "nowrap" }}>YOU — {btcEquiv(sats)}</div>
+            {line}
+          </div>
+        </div>
+        <div style={LABEL}>FLOOR 1</div>
+      </div>
+
+      {address && (
+        <div style={{ ...CARD, padding: 16, textAlign: "center" }}>
+          <div style={LABEL}>VERIFIED ADDRESS</div>
+          <div style={{ ...NOTE, overflowWrap: "anywhere", marginTop: 4 }}>{address}</div>
+        </div>
+      )}
+
+      <button type="button" onClick={onAgain} className="opens" style={{ ...OUTLINED, width: "100%" }}>CHECK IN AGAIN</button>
+    </div>
+  );
+});
 
 /* ─── The Hotel Today ─── */
 
